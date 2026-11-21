@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Animated, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppText from "@/components/AppText";
 import Icon from "@/components/Icon";
-import { makeStyles, makeTokens, useColors } from "@/lib/appearance";
+import { makeStyles, makeTokens } from "@/lib/appearance";
 import { useToast } from "@/lib/toast";
 import { elevation, radius, spacing } from "@/theme";
 
@@ -16,12 +16,13 @@ const useTones = makeTokens((colors) => ({
 
 // يُركَّب مرّة واحدة في الجذر فوق شجرة التنقّل.
 export default function ToastHost() {
-  const colors = useColors();
   const styles = useStyles();
   const TONES = useTones();
   const insets = useSafeAreaInsets();
   const { toast, hide } = useToast();
-  const anim = useRef(new Animated.Value(0)).current;
+  // useState لا useRef: قراءة ref أثناء العرض تخالف قواعد الخطافات،
+  // والمُهيّئ الكسول يضمن إنشاء القيمة مرّة واحدة فقط.
+  const [anim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(anim, {

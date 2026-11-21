@@ -2,7 +2,6 @@
 export const RECORD_TYPE = { حفظ: 1, مراجعة: 2 };
 export const TYPE_LABEL = { 1: "حفظ", 2: "مراجعة" };
 
-const iso = (value) => String(value ?? "").slice(0, 10);
 const num = (value) => Number(value) || 0;
 
 /**

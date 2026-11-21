@@ -26,7 +26,8 @@ export function useApi(loader, deps = [], { fallbackError, enabled = true } = {}
     } finally {
       if (alive.current) setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // قائمة deps تأتي من موضع النداء وطولها ثابت فيه، فالنشر آمن هنا.
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo
   }, [enabled, ...deps]);
 
   useEffect(() => {

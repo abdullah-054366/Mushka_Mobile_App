@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { StyleSheet, useColorScheme } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { darkColors, lightColors } from "@/theme";
@@ -40,13 +40,14 @@ function read(key, allowed, fallback) {
 
 export function AppearanceProvider({ children }) {
   const system = useColorScheme();
-  const [size, setSizeState] = useState("md");
-  const [theme, setThemeState] = useState("system");
-
-  useEffect(() => {
-    setSizeState(read(SIZE_KEY, FONT_SCALES.map((f) => f.value), "md"));
-    setThemeState(read(THEME_KEY, THEMES.map((t) => t.value), "system"));
-  }, []);
+  // قراءة أوّلية كسولة لا داخل useEffect: SecureStore.getItem متزامن،
+  // فنتجنّب عرضاً زائداً ووميض المظهر الفاتح قبل تطبيق المحفوظ.
+  const [size, setSizeState] = useState(() =>
+    read(SIZE_KEY, FONT_SCALES.map((f) => f.value), "md"),
+  );
+  const [theme, setThemeState] = useState(() =>
+    read(THEME_KEY, THEMES.map((t) => t.value), "system"),
+  );
 
   const persist = useCallback((key, value, setState) => {
     setState(value);
