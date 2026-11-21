@@ -416,7 +416,7 @@ const exportRows = () => exportTable({
 
 ```bash
 npx expo start              # التطوير، ثم a للأندرويد
-npx expo lint               # الفحص
+npm run lint                # تدقيق الشيفرة
 
 eas update --channel preview --message "وصف"   # تحديث JavaScript فقط
 eas build -p android --profile preview         # بناء APK جديد
