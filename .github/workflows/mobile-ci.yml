@@ -1,0 +1,59 @@
+name: فحص تطبيق الجوال
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "src/**"
+      - "assets/**"
+      - "app.json"
+      - "eas.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/mobile-ci.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "app.json"
+      - "package.json"
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: فحص الشيفرة والحزم
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      # ci أسرع من install ويلتزم بـ package-lock حرفياً
+      - name: تثبيت الحزم
+        run: npm ci
+
+      # يكشف حزمة بإصدار لا يوافق SDK 58، وإعداداً ناقصاً في app.json
+      - name: فحص إعداد المشروع
+        run: npx --yes expo-doctor@latest
+
+      - name: فحص توافق إصدارات الحزم
+        run: npx expo install --check
+
+      - name: تدقيق الشيفرة
+        run: npx expo lint
+
+      # أقوى فحص: تجميع الحزمة فعلياً. يكشف استيراداً مكسوراً أو ملفاً مفقوداً
+      # أو خطأً نحوياً لا يظهر في التدقيق وحده.
+      - name: تجميع حزمة أندرويد
+        run: npx expo export --platform android --output-dir .ci-bundle
+
+      - name: فحص شيفرة ميتة
+        run: node scripts/check-dead-code.mjs

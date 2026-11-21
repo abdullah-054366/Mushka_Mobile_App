@@ -1,56 +1,42 @@
-# Welcome to your Expo app 👋
+# مشكاة — تطبيق الجوال
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+تطبيق Expo (React Native) لمنصة إدارة حلقات القرآن الكريم، يستخدم نفس الـ API الذي يستخدمه موقع الويب.
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## التشغيل
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
+```
+ثم اضغط `a` لتشغيله على جهاز أندرويد موصول، أو امسح رمز QR بتطبيق Expo Go.
+
+> يحتاج التطبيق Expo Go متوافقاً مع **SDK 58**. إن ظهرت رسالة عدم توافق، ثبّته من الكمبيوتر بالضغط على `a`، أو من https://expo.dev/go
+
+## عنوان الـ API
+
+يُقرأ من `EXPO_PUBLIC_API_URL`، وقيمته الافتراضية خادم الإنتاج. لتجربة API محلي من الهاتف، أنشئ ملف `.env` فيه عنوان IP جهازك على الشبكة:
+
+```
+EXPO_PUBLIC_API_URL=http://192.168.1.10:8080/api
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## البنية
 
-### Other setup steps
+```
+src/
+├── app/            الشاشات (expo-router: كل ملف شاشة)
+│   ├── (auth)/     الدخول وإنشاء الحساب
+│   └── (app)/      شاشات الحساب: (tabs) + شاشات التفاصيل
+├── api/            طبقة الاتصال بالـ API (axios + تجديد التوكن)
+├── auth/           سياق المصادقة وتخزين الجلسة
+├── components/     المكوّنات المشتركة
+├── lib/            المنطق (حساب أسطر المصحف، جدولة الخطط، السجل، Excel)
+├── theme/          الألوان والخطوط والتدرّجات
+└── data/           ayahLines.json (مواضع الآيات في مصحف المدينة)
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## ملاحظات
 
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- التطبيق عربي بالكامل مع اتجاه RTL مفروض؛ يُعاد تحميله مرة واحدة عند أول تشغيل لتطبيق الاتجاه.
+- `src/lib/quranLines.js` و`planSchedule.js` و`studentRecord.js` منقولة كما هي من الويب، فالحسابات متطابقة.
+- الصلاحيات تُفرض في الـ API، وفي التطبيق تُخفى الشاشات غير المسموح بها وتُمنع حتى عبر الروابط المباشرة.

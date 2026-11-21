@@ -1,0 +1,84 @@
+import { useMemo, useState } from "react";
+import { View } from "react-native";
+import { useRouter } from "expo-router";
+import { useAuth } from "@/auth/AuthContext";
+import AppText from "@/components/AppText";
+import Screen from "@/components/Screen";
+import ActionCard from "@/components/dashboard/ActionCard";
+import CenterStats from "@/components/dashboard/CenterStats";
+import PlatformOverview from "@/components/dashboard/PlatformOverview";
+import WelcomeBanner from "@/components/dashboard/WelcomeBanner";
+import { getNavItems } from "@/lib/navigation";
+import { ADMINS, STAFF, hasRole } from "@/lib/roles";
+import { makeStyles } from "@/lib/appearance";
+import { spacing } from "@/theme";
+
+export default function HomeScreen() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const styles = useStyles();
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const role = user?.role;
+  const isAdmin = hasRole(role, ADMINS);
+  const isCenterStaff = hasRole(role, STAFF) && !isAdmin;
+  const canRecordAttendance = hasRole(role, STAFF);
+
+  // بطاقات التنقّل السريع. لإضافة واحدة أضف سطراً هنا؛ ولحذفها احذف سطرها.
+  // التصفية تعتمد على getNavItems فلا تظهر بطاقة لشاشة لا يملكها هذا الدور.
+  const actions = useMemo(() => {
+    const allowed = new Set(getNavItems(role).map((item) => item.name));
+    return [
+      {
+        name: "attendance",
+        icon: "attendance",
+        tone: "sky",
+        title: canRecordAttendance ? "تسجيل الحضور" : "سجل الحضور",
+        subtitle: canRecordAttendance ? "حضور اليوم" : "حضورك الشهري",
+      },
+      { name: "student", icon: "book", tone: "green", title: "ملفي", subtitle: "حفظك ومراجعتك" },
+      { name: "memorization", icon: "memorize", tone: "green", title: "تسجيل الحفظ", subtitle: "حفظ اليوم ومراجعته" },
+      { name: "students", icon: "student", tone: "violet", title: "الطلاب", subtitle: "ملفات الطلاب" },
+      { name: "groups", icon: "groups", tone: "amber", title: "الحلقات", subtitle: "حلقات المركز" },
+      { name: "plans", icon: "plan", tone: "sky", title: "الخطط", subtitle: "خطط الحفظ والمراجعة" },
+      { name: "student-record", icon: "record", tone: "amber", title: "سجل الطالب", subtitle: "السجل الشهري" },
+    ].filter((action) => allowed.has(action.name));
+  }, [role, canRecordAttendance]);
+
+  return (
+    <Screen onRefresh={async () => setRefreshKey((k) => k + 1)}>
+      <WelcomeBanner user={user} />
+
+      {isAdmin ? <PlatformOverview refreshKey={refreshKey} /> : null}
+      {isCenterStaff ? <CenterStats refreshKey={refreshKey} /> : null}
+
+      
+
+
+      {actions.length ? (
+        <View style={{ gap: spacing.md }}>
+          <AppText variant="heading">تنقّل سريع</AppText>
+          <View style={styles.grid}>
+            {actions.map((action) => (
+              <ActionCard
+                key={action.name}
+                icon={action.icon}
+                tone={action.tone}
+                title={action.title}
+                subtitle={action.subtitle}
+                onPress={() => router.push(`/${action.name}`)}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+  
+
+    </Screen>
+  );
+}
+
+const useStyles = makeStyles(() => ({
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
+}));
