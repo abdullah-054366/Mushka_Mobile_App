@@ -15,22 +15,34 @@ const PERIODS = [
   { value: "lastMonth", label: "الشهر الماضي" },
 ];
 
-// الثلاثة الأوائل بلون؛ الرابع والخامس رقم عادي حتى لا يفقد التمييز معناه.
-const MEDALS = ["amber", "slate", "orange"];
+// أوسمة للثلاثة الأوائل؛ الرابع والخامس رقم عادي حتى لا يفقد الوسام معناه.
+// ألوان معدنية ثابتة لا تتبع الوضع الليلي: الذهب ذهب في الحالتين.
+const MEDALS = [
+  { name: "ذهبي", bg: "#FCD34D", border: "#B45309", text: "#78350F" },
+  { name: "فضي", bg: "#E2E8F0", border: "#94A3B8", text: "#334155" },
+  { name: "برونزي", bg: "#FDBA74", border: "#C2410C", text: "#7C2D12" },
+];
+
+const ORDINALS = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس"];
 
 function Row({ entry, last }) {
   const colors = useColors();
   const styles = useStyles();
   const medal = MEDALS[entry.rank - 1];
-  const tone =
-    medal === "amber" ? colors.amber50 :
-    medal === "orange" ? colors.amber50 :
-    medal === "slate" ? colors.slate100 : colors.surfaceAlt;
+  const place = ORDINALS[entry.rank - 1] ?? String(entry.rank);
 
   return (
     <View style={[styles.row, last && { borderBottomWidth: 0 }]}>
-      <View style={[styles.rank, { backgroundColor: tone }]}>
-        <AppText style={{ fontFamily: fonts.bold, fontSize: 13 }} color={medal ? colors.accentSolidWarning : colors.slate400}>
+      <View
+        accessibilityLabel={medal ? `المركز ${place}، وسام ${medal.name}` : `المركز ${place}`}
+        style={[
+          styles.rank,
+          medal
+            ? { backgroundColor: medal.bg, borderWidth: 2, borderColor: medal.border }
+            : { backgroundColor: colors.surfaceAlt },
+        ]}
+      >
+        <AppText style={{ fontFamily: fonts.bold, fontSize: 13 }} color={medal ? medal.text : colors.slate400}>
           {entry.rank}
         </AppText>
       </View>
@@ -38,6 +50,7 @@ function Row({ entry, last }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <AppText style={{ fontFamily: fonts.bold, fontSize: 14 }} numberOfLines={1}>{entry.name}</AppText>
         <AppText variant="caption" color={colors.slate400} numberOfLines={1}>
+          {medal ? `وسام ${medal.name} · ` : ""}
           {entry.pages > 0 ? `${entry.pages} صفحة` : "بلا تسميع"}
           {entry.sessionDays > 0 ? ` · حضر ${entry.attendedDays} من ${entry.sessionDays}` : ""}
         </AppText>
@@ -53,7 +66,6 @@ function Row({ entry, last }) {
 export default function Leaderboard({ refreshKey }) {
   const [period, setPeriod] = useState("lastWeek");
   const colors = useColors();
-  const styles = useStyles();
 
   const { data, error, loading, reload } = useApi(
     () => getLeaderboard(period),
@@ -115,9 +127,9 @@ const useStyles = makeStyles((colors) => ({
     borderBottomColor: colors.border,
   },
   rank: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.lg,
+    width: 34,
+    height: 34,
+    borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
   },
