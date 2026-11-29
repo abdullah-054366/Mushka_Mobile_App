@@ -9,7 +9,6 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "cloud.abdullahdev.mishkat",
-      "buildNumber": "1",
       "supportsTablet": true
     },
     "android": {
@@ -20,8 +19,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "cloud.abdullahdev.mishkat",
-      "versionCode": 1
+      "package": "cloud.abdullahdev.mishkat"
     },
     "web": {
       "output": "server",
