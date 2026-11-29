@@ -6,6 +6,7 @@ import AppText from "@/components/AppText";
 import Screen from "@/components/Screen";
 import ActionCard from "@/components/dashboard/ActionCard";
 import CenterStats from "@/components/dashboard/CenterStats";
+import Leaderboard from "@/components/dashboard/Leaderboard";
 import PlatformOverview from "@/components/dashboard/PlatformOverview";
 import WelcomeBanner from "@/components/dashboard/WelcomeBanner";
 import { getNavItems } from "@/lib/navigation";
@@ -51,6 +52,9 @@ export default function HomeScreen() {
 
       {isAdmin ? <PlatformOverview refreshKey={refreshKey} /> : null}
       {isCenterStaff ? <CenterStats refreshKey={refreshKey} /> : null}
+
+      {/* المتميّزون للمعلّم ومسؤول المركز والطالب؛ مدير المنصّة لا يرى بيانات الطلاب. */}
+      {!isAdmin ? <Leaderboard refreshKey={refreshKey} /> : null}
 
       
 

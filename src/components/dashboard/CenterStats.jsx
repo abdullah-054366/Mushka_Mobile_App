@@ -10,13 +10,14 @@ import { todayISO } from "@/lib/format";
 export default function CenterStats({ refreshKey }) {
   const { data, error, loading, reload } = useApi(
     async () => {
+      // حضور اليوم وحده: بلا from/to يعيد الخادم حضور المركز كله منذ نشأته.
+      const today = todayISO();
       const [students, attendance] = await Promise.all([
         getStudents(),
-        getAttendance(),
+        getAttendance({ from: today, to: today }),
       ]);
       const active = students.filter((s) => s.isActive);
       const activeIds = new Set(active.map((s) => s.studentId));
-      const today = todayISO();
       const present = new Set(
         attendance
           .filter(
