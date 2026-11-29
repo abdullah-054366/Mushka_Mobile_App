@@ -1,20 +1,26 @@
 import { useMemo, useState } from "react";
 import { View } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { getMemorizationRecords } from "@/api/memorization";
-import { getMemorizationPlan } from "@/api/plans";
+import { getMemorizationPlan, updateMemorizationPlanStatus } from "@/api/plans";
+import { useAuth } from "@/auth/AuthContext";
 import AppText from "@/components/AppText";
 import Badge from "@/components/Badge";
+import Button from "@/components/Button";
 import Card from "@/components/Card";
 import MonthPicker from "@/components/MonthPicker";
+import Notice from "@/components/Notice";
 import ProgressBar from "@/components/ProgressBar";
 import Screen from "@/components/Screen";
 import { EmptyState, ErrorState, LoadingView } from "@/components/StateViews";
 import { useApi } from "@/hooks/useApi";
+import { useToast } from "@/lib/toast";
+import { apiErrorMessage } from "@/lib/apiError";
 import { asList } from "@/lib/attendance";
 import { todayISO } from "@/lib/format";
 import { amountLabel, buildPlanView, WEEKDAYS } from "@/lib/planSchedule";
 import { gradeFromNotes, lineCalculator, plainSurahName } from "@/lib/quran";
+import { STAFF, hasRole } from "@/lib/roles";
 import { makeStyles, useColors, makeTokens } from "@/lib/appearance";
 import { radius, spacing } from "@/theme";
 
@@ -55,10 +61,15 @@ export default function PlanScheduleScreen() {
   const styles = useStyles();
   const KINDS = useKinds();
   const { planId } = useLocalSearchParams();
+  const router = useRouter();
+  const { role } = useAuth();
+  const isStaff = hasRole(role, STAFF);
+  const toast = useToast();
   const today = todayISO();
   const [month, setMonth] = useState(today.slice(0, 7));
+  const [busy, setBusy] = useState(false);
 
-  const { data, error, loading, reload } = useApi(
+  const { data, setData, error, loading, reload } = useApi(
     async () => {
       const plan = await getMemorizationPlan(planId);
       const records = await getMemorizationRecords({
@@ -76,6 +87,19 @@ export default function PlanScheduleScreen() {
     () => (plan ? buildPlanView({ plan, rawRecords: data.records, calculator: lineCalculator, today, monthKey: month }) : null),
     [plan, data, today, month],
   );
+
+  // إيقاف الخطة وتفعيلها هنا لا في القائمة: القائمة للمسح والتفاصيل للتصرّف.
+  async function toggleStatus() {
+    setBusy(true);
+    try {
+      const updated = await updateMemorizationPlanStatus(plan.memorizationPlanId, !plan.isActive);
+      setData((cur) => (cur ? { ...cur, plan: { ...cur.plan, ...updated } } : cur));
+    } catch (e) {
+      toast.error(apiErrorMessage(e, "تعذّر تغيير حالة الخطة."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (loading) return <LoadingView label="جارٍ تحميل الخطة…" />;
   if (error || !plan || !view) return <ErrorState message={error || "تعذّر عرض الخطة."} onRetry={reload} />;
@@ -98,15 +122,44 @@ export default function PlanScheduleScreen() {
             </AppText>
             <View style={styles.metaRow}>
               <Badge label={isReview ? "خطة مراجعة" : "خطة حفظ"} tone={isReview ? "sky" : "green"} />
+              {!plan.isActive ? <Badge label="موقوفة" tone="slate" /> : null}
               <AppText variant="body" color={colors.slate500} style={{ flex: 1 }}>
                 من سورة {plainSurahName(plan.fromSurah)} إلى سورة {plainSurahName(plan.toSurah)} ·{" "}
-                {plan.pagesPerSession === 1 ? "صفحة" : `${plan.pagesPerSession} صفحات`} في الجلسة
+                {t.derived
+                  ? amountLabel(t.perSessionLines)
+                  : plan.pagesPerSession === 1
+                    ? "صفحة"
+                    : `${plan.pagesPerSession} صفحات`}{" "}
+                في الجلسة
                 {isReview ? ` · ${plan.targetRounds} دورات` : ""}
               </AppText>
             </View>
             <AppText variant="caption" color={colors.slate400}>
               {days}
+              {t.endDate ? ` · ${t.closedIncomplete || t.completed ? "انتهت" : "تنتهي"} ${formatDay(t.endDate)}` : ""}
             </AppText>
+
+            {/* القائمة للمسح والتفاصيل للتصرّف: التعديل والإيقاف هنا لا في البطاقات */}
+            {isStaff ? (
+              <View style={styles.daysRow}>
+                <Button
+                  title="تعديل"
+                  icon="memorize"
+                  tone="soft"
+                  size="sm"
+                  style={{ flex: 1 }}
+                  onPress={() => router.push(`/plans/new?planId=${plan.memorizationPlanId}`)}
+                />
+                <Button
+                  title={plan.isActive ? "إيقاف" : "تفعيل"}
+                  icon={plan.isActive ? "block" : "checkCircle"}
+                  tone="ghost"
+                  size="sm"
+                  loading={busy}
+                  onPress={toggleStatus}
+                />
+              </View>
+            ) : null}
 
             <Card style={{ marginTop: 8 }}>
               <View style={styles.progressTop}>
@@ -125,6 +178,13 @@ export default function PlanScheduleScreen() {
           </View>
         }
       >
+        {t.closedIncomplete ? (
+          <Notice tone="warning">
+            انتهت مدّة الخطة ولم يكتمل النطاق — أُقفلت على {t.progress}٪، والمتبقّي {amountLabel(t.remainingLines)}. أنشئ
+            خطة جديدة بالمتبقّي إن أردت متابعته.
+          </Notice>
+        ) : null}
+
         {todayRow && month === today.slice(0, 7) ? (
           <Card style={styles.todayCard}>
             <AppText variant="captionBold" color={colors.primaryText}>
@@ -202,6 +262,7 @@ export default function PlanScheduleScreen() {
 
 const useStyles = makeStyles((colors) => ({
   metaRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, flexWrap: "wrap" },
+  daysRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 4 },
   progressTop: { flexDirection: "row", alignItems: "center", gap: 8 },
   todayCard: { borderColor: colors.borderAccent, backgroundColor: colors.emerald50 },
   statsRow: { flexDirection: "row", alignItems: "center" },

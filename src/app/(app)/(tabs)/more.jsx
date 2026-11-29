@@ -36,7 +36,7 @@ export default function MoreScreen() {
         <ListRow icon="logout" title="تسجيل الخروج" danger showChevron={false} onPress={confirmLogout} />
       </Card>
       <AppText variant="caption" color={colors.textFaint} style={{ textAlign: "center" }}>
-        مشكاة · منصة إدارة حلقات القرآن الكريم
+        وِرْد · منصة إدارة حلقات القرآن الكريم
       </AppText>
     </Screen>
   );

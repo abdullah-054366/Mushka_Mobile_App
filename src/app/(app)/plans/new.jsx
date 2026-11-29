@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Stack, useRouter } from "expo-router";
-import { addMemorizationPlan } from "@/api/plans";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { addMemorizationPlan, getMemorizationPlan, updateMemorizationPlan } from "@/api/plans";
 import { getStudents } from "@/api/students";
 import AppText from "@/components/AppText";
 import Button from "@/components/Button";
@@ -12,11 +12,13 @@ import Notice from "@/components/Notice";
 import Screen from "@/components/Screen";
 import SelectField from "@/components/SelectField";
 import TextField from "@/components/TextField";
+import { LoadingView } from "@/components/StateViews";
 import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
-import { todayISO } from "@/lib/format";
-import { WEEKDAYS } from "@/lib/planSchedule";
+import { formatDate, todayISO } from "@/lib/format";
+import { amountLabel, estimateBoundedPlan, spanEndKey, WEEKDAYS } from "@/lib/planSchedule";
+import { LINES_PER_PAGE } from "@/lib/quranLines";
 import { lineCalculator, plainSurahName, SURAHS } from "@/lib/quran";
 import { makeStyles, useColors } from "@/lib/appearance";
 import { radius, spacing } from "@/theme";
@@ -26,14 +28,42 @@ const TYPES = [
   { value: "review", label: "خطة مراجعة" },
 ];
 
+// محدّدة بشهر: المدّة مدخل. مفتوحة: المقدار مدخل والنهاية مخرَج.
+const DURATION_MODES = [
+  { value: "monthly", label: "محدّدة بشهر" },
+  { value: "open", label: "مفتوحة بمقدار" },
+];
+
+const MONTH_SPANS = [
+  { value: "1", label: "شهر" },
+  { value: "2", label: "شهران" },
+  { value: "3", label: "3 أشهر" },
+];
+
+// داخل المدّة المحدّدة: إمّا يُشتقّ المقدار منها، أو يُثبّت فتكون المدّة نافذة
+// تُقفل الخطة بانتهائها على ما أُنجز.
+const AMOUNT_MODES = [
+  { value: "derived", label: "محسوب من المدّة" },
+  { value: "fixed", label: "مقدار ثابت" },
+];
+
 const surahOptions = (minId = 1) =>
   SURAHS.map((s) => ({ value: String(s.id), label: `${s.id}. ${plainSurahName(s.id)}`, disabled: s.id < minId }));
+
+/** عدد الأشهر بين بداية ونهاية بالضمّ، مقصوراً على ما تعرضه الخيارات. */
+const monthSpan = (start, end) => {
+  const [startYear, startMonth] = String(start).split("-").map(Number);
+  const [endYear, endMonth] = String(end).split("-").map(Number);
+  return Math.min(3, Math.max(1, (endYear - startYear) * 12 + (endMonth - startMonth) + 1));
+};
 
 export default function NewPlanScreen() {
   const colors = useColors();
   const styles = useStyles();
   const router = useRouter();
   const today = todayISO();
+  const { planId } = useLocalSearchParams();
+  const isEdit = Boolean(planId);
 
   const [type, setType] = useState("memorization");
   const [studentId, setStudentId] = useState("");
@@ -43,10 +73,76 @@ export default function NewPlanScreen() {
   const [targetRounds, setTargetRounds] = useState("4");
   const [startDate, setStartDate] = useState(today);
   const [days, setDays] = useState([0, 2, 4]);
+  const [mode, setMode] = useState("monthly");
+  const [months, setMonths] = useState("1");
+  const [amountMode, setAmountMode] = useState("derived");
+  const [prefilled, setPrefilled] = useState(false);
   const toast = useToast();
   const [saving, setSaving] = useState(false);
 
   const isReview = type === "review";
+  const isMonthly = mode === "monthly";
+  const isDerived = isMonthly && amountMode === "derived";
+
+  const { data: existing, loading: loadingPlan } = useApi(() => getMemorizationPlan(planId), [planId], {
+    enabled: isEdit,
+    fallbackError: "تعذّر تحميل الخطة.",
+  });
+
+  // تعبئة النموذج من الخطة مرّة واحدة: بعدها التحرير للمعلّم لا للتأثير الجانبي.
+  useEffect(() => {
+    if (!existing || prefilled) return;
+    setPrefilled(true);
+    const start = String(existing.startDate).slice(0, 10);
+    const end = existing.endDate ? String(existing.endDate).slice(0, 10) : null;
+    setType(existing.type === 1 ? "review" : "memorization");
+    setStudentId(String(existing.studentId));
+    setFromSurah(String(existing.fromSurah));
+    setToSurah(String(existing.toSurah));
+    setPagesPerSession(String(existing.pagesPerSession));
+    setTargetRounds(String(existing.targetRounds));
+    setStartDate(start);
+    setDays([...(existing.daysOfWeek ?? [])].sort((a, b) => a - b));
+    setMode(end ? "monthly" : "open");
+    setMonths(end ? String(monthSpan(start, end)) : "1");
+    setAmountMode(existing.deriveAmount ? "derived" : "fixed");
+  }, [existing, prefilled]);
+
+  // آخر يوم في المدّة: نهاية الشهر الذي تبدأ فيه، أو الشهر الذي بعده.
+  const endDate = useMemo(
+    () => (isMonthly ? spanEndKey(startDate.slice(0, 7), Number(months)) : null),
+    [isMonthly, startDate, months],
+  );
+
+  // عدد جلسات المدّة ومقدار كلٍّ منها لو اشتُقّ من النطاق.
+  const bounded = useMemo(() => {
+    if (!isMonthly || Number(fromSurah) > Number(toSurah)) return null;
+    return estimateBoundedPlan({
+      plan: {
+        fromSurah: Number(fromSurah),
+        toSurah: Number(toSurah),
+        type: isReview ? 1 : 0,
+        targetRounds: Number(targetRounds) || 1,
+        startDate,
+        endDate,
+        daysOfWeek: days,
+      },
+      calculator: lineCalculator,
+    });
+  }, [isMonthly, fromSurah, toSurah, isReview, targetRounds, startDate, endDate, days]);
+
+  // مقدار مثبّت داخل مدّة: ما يُنجَز من النطاق قبل أن تُقفل الخطة.
+  const fixedOutcome = useMemo(() => {
+    if (!isMonthly || amountMode !== "fixed" || !bounded) return null;
+    const pages = Number(pagesPerSession);
+    if (!Number.isInteger(pages) || pages < 1) return null;
+    const doneLines = Math.min(bounded.totalLines, pages * LINES_PER_PAGE * bounded.sessions);
+    return {
+      pages: Math.round((doneLines / LINES_PER_PAGE) * 10) / 10,
+      total: bounded.totalPages,
+      complete: doneLines >= bounded.totalLines - 1e-6,
+    };
+  }, [isMonthly, amountMode, bounded, pagesPerSession]);
 
   const { data: students, loading: loadingStudents } = useApi(getStudents, [], {
     fallbackError: "تعذّر تحميل الطلاب.",
@@ -62,7 +158,7 @@ export default function NewPlanScreen() {
     [students],
   );
 
-  // تقدير عدد الجلسات حتى اكتمال الخطة.
+  // الخطة المفتوحة: عدد الجلسات حتى اكتمال النطاق بالمقدار المختار.
   const estimate = useMemo(() => {
     const pages = Number(pagesPerSession);
     if (!Number.isInteger(pages) || pages < 1 || Number(fromSurah) > Number(toSurah)) return null;
@@ -70,8 +166,8 @@ export default function NewPlanScreen() {
       const lines = lineCalculator.linesBetween(Number(fromSurah), 1, Number(toSurah), SURAHS[Number(toSurah) - 1].ayahs);
       const rounds = isReview ? Math.max(1, Number(targetRounds) || 1) : 1;
       return {
-        pages: Math.round((lines / 15) * 10) / 10,
-        sessions: Math.max(1, Math.ceil(lines / (pages * 15)) * rounds),
+        pages: Math.round((lines / LINES_PER_PAGE) * 10) / 10,
+        sessions: Math.max(1, Math.ceil(lines / (pages * LINES_PER_PAGE)) * rounds),
       };
     } catch {
       return null;
@@ -95,37 +191,60 @@ export default function NewPlanScreen() {
     if (!studentId) return toast.error("اختر الطالب.");
     if (Number(fromSurah) > Number(toSurah)) return toast.error("سورة البداية يجب أن تسبق سورة النهاية.");
     if (days.length === 0) return toast.error("اختر يوماً واحداً على الأقل.");
-    const pages = Number(pagesPerSession);
+    if (isMonthly && !bounded) return toast.error("لا توجد جلسة واحدة في هذه المدّة — غيّر الأيام أو مدّد المدّة.");
+    // المقدار المخزَّن في الخطة المشتقّة تقريبٌ للعرض؛ الحساب الحقيقي من تاريخ النهاية.
+    const pages = isDerived ? bounded.pagesPerSession : Number(pagesPerSession);
     if (!Number.isInteger(pages) || pages < 1 || pages > 604) return toast.error("صفحات الجلسة يجب أن تكون عدداً صحيحاً من 1 إلى 604.");
     if (isReview) {
       const rounds = Number(targetRounds);
       if (!Number.isInteger(rounds) || rounds < 1 || rounds > 1000) return toast.error("عدد الدورات يجب أن يكون عدداً صحيحاً من 1 إلى 1000.");
     }
 
+    const payload = {
+      studentId: Number(studentId),
+      type: isReview ? 1 : 0,
+      fromSurah: Number(fromSurah),
+      toSurah: Number(toSurah),
+      pagesPerSession: pages,
+      targetRounds: isReview ? Number(targetRounds) : 1,
+      startDate,
+      endDate: isMonthly ? endDate : null,
+      deriveAmount: isDerived,
+      daysOfWeek: days,
+    };
+
     setSaving(true);
     try {
-      await addMemorizationPlan({
-        studentId: Number(studentId),
-        type: isReview ? 1 : 0,
-        fromSurah: Number(fromSurah),
-        toSurah: Number(toSurah),
-        pagesPerSession: pages,
-        targetRounds: isReview ? Number(targetRounds) : 1,
-        startDate,
-        daysOfWeek: days,
-      });
+      if (isEdit) await updateMemorizationPlan(planId, payload);
+      else await addMemorizationPlan(payload);
       router.back();
     } catch (e) {
-      toast.error(apiErrorMessage(e, "تعذّر حفظ الخطة."));
+      toast.error(apiErrorMessage(e, isEdit ? "تعذّر تعديل الخطة." : "تعذّر حفظ الخطة."));
       setSaving(false);
     }
   }
 
+  if (isEdit && loadingPlan) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: true, title: "تعديل الخطة" }} />
+        <LoadingView label="جارٍ تحميل الخطة…" />
+      </>
+    );
+  }
+
   return (
     <>
-      <Stack.Screen options={{ headerShown: true, title: "خطة جديدة" }} />
+      <Stack.Screen options={{ headerShown: true, title: isEdit ? "تعديل الخطة" : "خطة جديدة" }} />
       <Screen edges={[]}>
-        <Chips options={TYPES} value={type} onChange={changeType} columns={2} />
+        {isEdit ? (
+          <Notice tone="info">
+            تعدّل خطة {isReview ? "مراجعة" : "حفظ"} قائمة. النوع والطالب لا يُغيّران بعد الإنشاء — فتغييرهما يجعلها خطة
+            أخرى تنقطع عن سجلات الطالب.
+          </Notice>
+        ) : (
+          <Chips options={TYPES} value={type} onChange={changeType} columns={2} />
+        )}
 
         <Card title="الطالب والنطاق" icon="student">
           <View style={{ gap: spacing.md }}>
@@ -135,7 +254,7 @@ export default function NewPlanScreen() {
               options={studentOptions}
               onChange={setStudentId}
               searchable
-              disabled={loadingStudents}
+              disabled={loadingStudents || isEdit}
               placeholder={loadingStudents ? "جارٍ تحميل الطلاب…" : "اختر الطالب"}
             />
             <View style={styles.row}>
@@ -162,15 +281,45 @@ export default function NewPlanScreen() {
           </View>
         </Card>
 
-        <Card title="الوتيرة" icon="plan">
+        <Card title="مدّة الخطة" icon="plan">
           <View style={{ gap: spacing.md }}>
-            <TextField
-              label="صفحات الجلسة"
-              value={pagesPerSession}
-              onChangeText={setPagesPerSession}
-              keyboardType="number-pad"
-              maxLength={3}
-            />
+            <Chips options={DURATION_MODES} value={mode} onChange={setMode} columns={2} size="sm" />
+
+            <DateField label="تاريخ البداية" value={startDate} onChange={setStartDate} />
+
+            {isMonthly ? (
+              <View style={{ gap: spacing.md }}>
+                <View>
+                  <AppText variant="bodyBold" style={{ marginBottom: 6 }}>
+                    طول المدّة
+                  </AppText>
+                  <Chips options={MONTH_SPANS} value={months} onChange={setMonths} columns={3} size="sm" />
+                </View>
+                <View>
+                  <AppText variant="bodyBold" style={{ marginBottom: 6 }}>
+                    مقدار الجلسة
+                  </AppText>
+                  <Chips options={AMOUNT_MODES} value={amountMode} onChange={setAmountMode} columns={2} size="sm" />
+                </View>
+                {amountMode === "fixed" ? (
+                  <TextField
+                    label="صفحات الجلسة"
+                    value={pagesPerSession}
+                    onChangeText={setPagesPerSession}
+                    keyboardType="number-pad"
+                    maxLength={3}
+                  />
+                ) : null}
+              </View>
+            ) : (
+              <TextField
+                label="صفحات الجلسة"
+                value={pagesPerSession}
+                onChangeText={setPagesPerSession}
+                keyboardType="number-pad"
+                maxLength={3}
+              />
+            )}
             {isReview ? (
               <TextField
                 label="عدد الدورات"
@@ -181,7 +330,6 @@ export default function NewPlanScreen() {
                 maxLength={4}
               />
             ) : null}
-            <DateField label="تاريخ البداية" value={startDate} onChange={setStartDate} />
 
             <View>
               <AppText variant="bodyBold" style={{ marginBottom: 6 }}>
@@ -207,16 +355,70 @@ export default function NewPlanScreen() {
                 })}
               </View>
             </View>
+
+            {isDerived && bounded ? (
+              <View style={styles.calcBox}>
+                <View style={styles.calcTop}>
+                  <AppText variant="caption" color={colors.success} style={{ flex: 1 }}>
+                    مقدار الجلسة المحسوب
+                  </AppText>
+                  <AppText variant="captionBold" color={colors.primaryText}>
+                    {bounded.sessions} جلسة
+                  </AppText>
+                </View>
+                <AppText variant="title" color={colors.primaryText}>
+                  {amountLabel(bounded.linesPerSession)}
+                </AppText>
+                <AppText variant="caption" color={colors.textBody}>
+                  تنتهي {formatDate(endDate)} · النطاق {bounded.totalPages} صفحة
+                </AppText>
+              </View>
+            ) : null}
+
+            {fixedOutcome ? (
+              <View style={styles.calcBox}>
+                <View style={styles.calcTop}>
+                  <AppText variant="caption" color={colors.success} style={{ flex: 1 }}>
+                    بهذا المقدار في المدّة
+                  </AppText>
+                  <AppText variant="captionBold" color={colors.primaryText}>
+                    {bounded.sessions} جلسة
+                  </AppText>
+                </View>
+                <AppText variant="title" color={colors.primaryText}>
+                  {fixedOutcome.complete ? "يكتمل النطاق" : `${fixedOutcome.pages} من ${fixedOutcome.total} صفحة`}
+                </AppText>
+                <AppText variant="caption" color={colors.textBody}>
+                  {fixedOutcome.complete
+                    ? `قبل ${formatDate(endDate)}`
+                    : `وتُقفل الخطة ناقصة في ${formatDate(endDate)}`}
+                </AppText>
+              </View>
+            ) : null}
           </View>
         </Card>
 
-        {estimate ? (
+        {isDerived ? (
+          <Notice tone="info">
+            المقدار يُشتقّ من النطاق وعدد أيام الخطة في المدّة. وإن فاتت جلسة انتقل مقدارها إلى التالية دون تمديد
+            المدّة؛ وبانتهاء المدّة تُقفل الخطة بما أُنجز.
+          </Notice>
+        ) : isMonthly ? (
+          <Notice tone="info">
+            المقدار ثابت والمدّة نافذة: ما لم يُنجَز قبل نهايتها تُقفل الخطة عليه ناقصة، ولا تُمدّ تلقائياً.
+          </Notice>
+        ) : estimate ? (
           <Notice tone="info">
             النطاق {estimate.pages} صفحة تقريباً · تحتاج نحو {estimate.sessions} جلسة لإكمال الخطة.
           </Notice>
         ) : null}
 
-        <Button title="حفظ الخطة" icon="check" loading={saving} onPress={save} />
+        <Button
+          title={isEdit ? "حفظ التعديل" : "حفظ الخطة"}
+          icon="check"
+          loading={saving}
+          onPress={save}
+        />
       </Screen>
     </>
   );
@@ -234,4 +436,13 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.surface,
   },
   dayActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  calcBox: {
+    gap: 2,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.borderAccent,
+    backgroundColor: colors.primarySoft,
+  },
+  calcTop: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 }));

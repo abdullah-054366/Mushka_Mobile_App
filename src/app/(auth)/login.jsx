@@ -1,16 +1,16 @@
 import { useRef, useState } from "react";
 import { View } from "react-native";
-import { Link, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import AppText from "@/components/AppText";
 import AuthShell from "@/components/auth/AuthShell";
 import Button from "@/components/Button";
+import OutlineButton from "@/components/auth/OutlineButton";
 import Notice from "@/components/Notice";
 import TextField from "@/components/TextField";
 import { useAuth } from "@/auth/AuthContext";
 import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
 import { makeStyles, useColors } from "@/lib/appearance";
-import { fonts } from "@/theme";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -84,18 +84,25 @@ export default function LoginScreen() {
       <Button title="تسجيل الدخول" icon="key" loading={submitting} onPress={submit} style={{ marginTop: 6 }} />
 
       <View style={styles.footer}>
-        <AppText variant="body" color={colors.textMuted}>
-          طالب جديد؟
-        </AppText>
-        <Link href="/register" style={styles.link}>
-          أنشئ حساباً برمز المركز
-        </Link>
+        <View style={styles.dividerRow}>
+          <View style={styles.line} />
+          <AppText variant="caption" color={colors.textMuted}>
+            طالب جديد؟
+          </AppText>
+          <View style={styles.line} />
+        </View>
+        <OutlineButton
+          title="التسجيل برمز المركز"
+          icon="personAdd"
+          onPress={() => router.push("/register")}
+        />
       </View>
     </AuthShell>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
-  footer: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 10 },
-  link: { fontFamily: fonts.bold, fontSize: 14, color: colors.primaryText },
+  footer: { gap: 14, marginTop: 18 },
+  dividerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  line: { flex: 1, height: 1, backgroundColor: colors.borderStrong },
 }));

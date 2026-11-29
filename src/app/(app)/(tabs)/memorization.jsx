@@ -22,7 +22,7 @@ import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
 import { todayISO } from "@/lib/format";
 import { recordedOn, RECORD_TYPE } from "@/lib/memorization";
-import { fmtNumber, getReading, SURAHS } from "@/lib/quran";
+import { fmtNumber, getReading, gradeFromNotes, noteWithoutGrade, SURAHS } from "@/lib/quran";
 import { makeStyles, useColors } from "@/lib/appearance";
 import { fonts, radius, spacing } from "@/theme";
 
@@ -73,6 +73,8 @@ export default function MemorizationScreen() {
   const [viewing, setViewing] = useState(null);
   // معرّف جلسة واحد لكل محاولة حفظ: يمنع تكرار الجلسة عند إعادة المحاولة.
   const sessionIdRef = useRef(null);
+  // جلسة قائمة يجري تعديلها: نرسل معرّفها نفسه فيستبدل الخادم صفوفها.
+  const [editingSessionId, setEditingSessionId] = useState(null);
 
   async function loadStudents() {
     setLoadingStudents(true);
@@ -117,9 +119,30 @@ export default function MemorizationScreen() {
     };
   }, [studentId, date, usageTick]);
 
+  // تغيير الطالب أو التاريخ أو النوع يُنهي وضع التعديل: المعرّف يخصّ تسجيلاً بعينه،
+  // وإرساله مع طالب آخر يرفضه الخادم.
+  useEffect(() => {
+    setEditingSessionId(null);
+    sessionIdRef.current = null;
+  }, [studentId, date, recordType]);
+
   const dailyLimit = DAILY_LIMITS[recordType];
   const usedToday = usage ? (recordType === "حفظ" ? usage.memorizationCount : usage.reviewCount) : 0;
   const limitReached = Boolean(usage) && usedToday >= dailyLimit;
+  const editing = Boolean(editingSessionId);
+
+  // تسجيل هذا الطالب في هذا اليوم وهذا النوع إن وُجد. مصدره dayRecords المحمّل
+  // أصلاً لشريط «سُجّل لهم اليوم»، فلا طلب إضافي.
+  const existingSession = useMemo(() => {
+    if (!studentId) return null;
+    const wanted = RECORD_TYPE[recordType];
+    const rows = dayRecords.filter(
+      (row) => Number(row.studentId) === Number(studentId) && Number(row.type) === wanted && row.sessionId,
+    );
+    if (!rows.length) return null;
+    const sessionId = rows[0].sessionId; // السجلات تصل الأحدث أولاً
+    return { sessionId, rows: rows.filter((row) => row.sessionId === sessionId) };
+  }, [dayRecords, studentId, recordType]);
 
   const sameSurah = fromSurah !== "" && fromSurah === toSurah;
   const reading = getReading(fromSurah, fromAyah, toSurah, toAyah);
@@ -156,6 +179,25 @@ export default function MemorizationScreen() {
     setToAyah(String(fromMeta.ayahs));
   }
 
+  // تعديل تسجيل قائم: نملأ النموذج بما سُجّل فعلاً بدل أن يبقى المعلّم في طريق مسدود.
+  function startEdit() {
+    if (!existingSession) return;
+    const rows = [...existingSession.rows].sort((a, b) => a.surahNumber - b.surahNumber);
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    setFromSurah(String(first.surahNumber));
+    setFromAyah(String(first.fromAyah));
+    setToSurah(String(last.surahNumber));
+    setToAyah(String(last.toAyah));
+    const saved = gradeFromNotes(first.notes);
+    setGrade(GRADES.some((item) => item.value === saved) ? saved : "ممتاز");
+    const rest = noteWithoutGrade(first.notes);
+    setNotes(rest);
+    setShowNotes(Boolean(rest));
+    sessionIdRef.current = existingSession.sessionId;
+    setEditingSessionId(existingSession.sessionId);
+  }
+
   function resetForm() {
     setStudentId("");
     setFromSurah("");
@@ -167,15 +209,21 @@ export default function MemorizationScreen() {
     setShowNotes(false);
   }
 
+  function cancelEdit() {
+    setEditingSessionId(null);
+    sessionIdRef.current = null;
+    resetForm();
+  }
+
   async function submit() {
     toast.error("");
     toast.success("");
     if (!studentId) return toast.error("اختر الطالب.");
-    if (limitReached) {
+    if (limitReached && !editing) {
       return toast.error(
         recordType === "حفظ"
-          ? "تم تسجيل حفظ جديد لهذا الطالب في هذا اليوم، ولا يُسمح بأكثر من سجل حفظ واحد يومياً."
-          : "بلغ هذا الطالب الحد الأقصى لسجلات المراجعة في هذا اليوم (سجلان).",
+          ? "سُجّل لهذا الطالب حفظ في هذا اليوم. اضغط «تعديل تسجيل اليوم» لتصحيحه."
+          : "بلغ هذا الطالب الحد الأقصى لسجلات المراجعة في هذا اليوم (سجلان). اضغط «تعديل تسجيل اليوم» لتصحيح الأخير.",
       );
     }
     if (!rangeComplete) return toast.error("حدد بداية القراءة ونهايتها (السورة والآية).");
@@ -202,9 +250,15 @@ export default function MemorizationScreen() {
     setSaving(true);
     try {
       await saveMemorizationRecords(records);
-      toast.success(`تم تسجيل ${recordType} الطالب ${student.name}: ${fmtNumber(reading.decimalPages)} صفحة (${fmtNumber(reading.lines)} سطر).`);
+      toast.success(
+        editing
+          ? `تم تعديل ${recordType} الطالب ${student.name}: ${fmtNumber(reading.decimalPages)} صفحة (${fmtNumber(reading.lines)} سطر).`
+          : `تم تسجيل ${recordType} الطالب ${student.name}: ${fmtNumber(reading.decimalPages)} صفحة (${fmtNumber(reading.lines)} سطر).`,
+      );
       sessionIdRef.current = null;
+      setEditingSessionId(null);
       resetForm();
+      setUsageTick((t) => t + 1); // يُحدّث الحدّ وشريط «سُجّل لهم اليوم»
     } catch (e) {
       toast.error(apiErrorMessage(e));
       setUsageTick((t) => t + 1); // قد يكون الحد بلغ من جهاز آخر
@@ -235,13 +289,23 @@ export default function MemorizationScreen() {
               ) : null}
             </AppText>
           </View>
-          <Button
-            title={`حفظ ${recordType}`}
-            icon="check"
-            loading={saving}
-            disabled={loadingStudents || !students.length || limitReached}
-            onPress={submit}
-          />
+          {limitReached && !editing ? (
+            <Button
+              title="تعديل تسجيل اليوم"
+              icon="memorize"
+              tone="soft"
+              disabled={!existingSession}
+              onPress={startEdit}
+            />
+          ) : (
+            <Button
+              title={editing ? "حفظ التعديل" : `حفظ ${recordType}`}
+              icon="check"
+              loading={saving}
+              disabled={loadingStudents || !students.length}
+              onPress={submit}
+            />
+          )}
         </View>
       }
     >
@@ -342,11 +406,24 @@ export default function MemorizationScreen() {
 
       <StudentDayRecords student={viewing} records={dayRecords} date={date} onClose={() => setViewing(null)} />
 
-      {limitReached ? (
+      {editing ? (
+        <View style={{ gap: spacing.sm }}>
+          <Notice tone="info">
+            تعدّل الآن تسجيل {recordType} لهذا الطالب — الحفظ يستبدل ما سُجّل ولا يضيف سجلاً جديداً.
+          </Notice>
+          <Pressable onPress={cancelEdit} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
+            <AppText variant="bodyBold" color={colors.danger}>
+              إلغاء التعديل
+            </AppText>
+          </Pressable>
+        </View>
+      ) : limitReached ? (
         <Notice tone="warning">
-          {recordType === "حفظ"
-            ? "تم تسجيل حفظ جديد لهذا الطالب في هذا اليوم، ولا يُسمح بأكثر من سجل واحد يومياً."
-            : "بلغ هذا الطالب الحد الأقصى لسجلات المراجعة في هذا اليوم (سجلان)."}
+          {!existingSession
+            ? "بلغ هذا الطالب حدّه اليومي، وتسجيله لا يحمل معرّف جلسة فلا يمكن تعديله من هنا."
+            : recordType === "حفظ"
+              ? "سُجّل لهذا الطالب حفظ في هذا اليوم. لتصحيحه اضغط «تعديل تسجيل اليوم»."
+              : "بلغ هذا الطالب الحد الأقصى لسجلات المراجعة في هذا اليوم (سجلان). لتصحيح الأخير اضغط «تعديل تسجيل اليوم»."}
         </Notice>
       ) : null}
 

@@ -17,5 +17,8 @@ export const getCenterDeletionSummary = async (centerId) =>
 export const deleteCenter = async (centerId) => {
   await api.delete(`${BASE}/${centerId}`);
 };
+// محو المركز وكل بياناته. لا رجعة فيه؛ الخادم يشترط أن يكون موقوفاً ويطابق الاسم.
+export const purgeCenter = async (centerId, centerName) =>
+  (await api.delete(`${BASE}/${centerId}/purge`, { params: { confirm: centerName } })).data;
 export const getCenterOverview = async (centerId) => (await api.get(`${BASE}/${centerId}/overview`)).data;
 export const getPlatformOverview = async () => (await api.get(`${BASE}/Overview`)).data;

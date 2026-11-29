@@ -22,7 +22,7 @@ export default function NotFoundScreen() {
           }
         />
         <AppText variant="micro" color={colors.textFaint} style={{ textAlign: "center" }}>
-          مشكاة · منصة إدارة حلقات القرآن الكريم
+          وِرْد · منصة إدارة حلقات القرآن الكريم
         </AppText>
       </Screen>
     </>

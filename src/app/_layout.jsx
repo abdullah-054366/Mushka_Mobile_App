@@ -12,6 +12,7 @@ import {
   Tajawal_700Bold,
   Tajawal_800ExtraBold,
 } from "@expo-google-fonts/tajawal";
+import { ReemKufi_700Bold } from "@expo-google-fonts/reem-kufi";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import ToastHost from "@/components/ToastHost";
 import { AppearanceProvider, useAppearance, useColors } from "@/lib/appearance";
@@ -70,6 +71,7 @@ export default function RootLayout() {
     Tajawal_500Medium,
     Tajawal_700Bold,
     Tajawal_800ExtraBold,
+    ReemKufi_700Bold,
   });
 
   return (

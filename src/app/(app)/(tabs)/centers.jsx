@@ -6,6 +6,7 @@ import {
   deleteCenter,
   getCenterDeletionSummary,
   getCenters,
+  purgeCenter,
   regenerateCenterCode,
   renameCenter,
   updateCenterCodeEnabled,
@@ -18,6 +19,7 @@ import Card from "@/components/Card";
 import Chips from "@/components/Chips";
 import Dialog from "@/components/Dialog";
 import Icon from "@/components/Icon";
+import Notice from "@/components/Notice";
 import Screen from "@/components/Screen";
 import SearchBar from "@/components/SearchBar";
 import CardRow from "@/components/CardRow";
@@ -111,6 +113,9 @@ export default function CentersScreen() {
   const [renameValue, setRenameValue] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteSummary, setDeleteSummary] = useState(null);
+  // المحو الشامل مسار منفصل: لا يُفتح إلا باختيار صريح، وبعد إيقاف المركز.
+  const [purge, setPurge] = useState(false);
+  const [typedName, setTypedName] = useState("");
   const [dialogBusy, setDialogBusy] = useState(false);
   const [dialogError, setDialogError] = useState("");
 
@@ -187,10 +192,18 @@ export default function CentersScreen() {
     }
   }
 
+  function closeDelete() {
+    setDeleteTarget(null);
+    setPurge(false);
+    setTypedName("");
+  }
+
   async function openDelete(center) {
     setDeleteTarget(center);
     setDeleteSummary(null);
     setDialogError("");
+    setPurge(false);
+    setTypedName("");
     try {
       setDeleteSummary(await getCenterDeletionSummary(center.centerId));
     } catch (e) {
@@ -199,13 +212,17 @@ export default function CentersScreen() {
   }
 
   async function confirmDelete() {
+    if (purge && typedName.trim() !== deleteTarget.centerName) {
+      return setDialogError("اكتب اسم المركز كما هو لتأكيد المحو.");
+    }
     setDialogBusy(true);
     setDialogError("");
     try {
-      await deleteCenter(deleteTarget.centerId);
+      if (purge) await purgeCenter(deleteTarget.centerId, deleteTarget.centerName);
+      else await deleteCenter(deleteTarget.centerId);
       setData((cur) => (cur ?? []).filter((c) => c.centerId !== deleteTarget.centerId));
-      setDeleteTarget(null);
-      toast.success("تم حذف المركز.");
+      closeDelete();
+      toast.success(purge ? "تم محو المركز وكل بياناته." : "تم حذف المركز.");
     } catch (e) {
       setDialogError(apiErrorMessage(e));
     } finally {
@@ -332,28 +349,36 @@ export default function CentersScreen() {
 
       <Dialog
         visible={Boolean(deleteTarget)}
-        title={`حذف ${deleteTarget?.centerName ?? ""}`}
+        title={purge ? `محو ${deleteTarget?.centerName ?? ""}` : `حذف ${deleteTarget?.centerName ?? ""}`}
         hint="لا يمكن التراجع عن هذه العملية."
         error={dialogError}
         busy={dialogBusy}
-        onClose={() => setDeleteTarget(null)}
+        onClose={closeDelete}
         onSubmit={confirmDelete}
-        submitLabel="حذف نهائي"
+        submitLabel={purge ? "محو نهائي" : "حذف نهائي"}
         submitTone="danger"
         submitIcon="trash"
+        submitDisabled={!deleteSummary || (purge ? typedName.trim() !== deleteTarget?.centerName : !deleteSummary.canDelete)}
       >
-        {deleteSummary ? (
+        {!deleteSummary ? (
+          <LoadingView label="جارٍ حساب ما سيُحذف…" style={{ paddingVertical: 16 }} />
+        ) : deleteSummary.canDelete ? (
+          <AppText variant="body" color={colors.textMuted}>
+            لا يرتبط بهذا المركز طلاب ولا حلقات ولا سجلات، فحذفه لا يُفقد شيئاً.
+          </AppText>
+        ) : (
           <View style={{ gap: spacing.sm }}>
-            <AppText variant="body">سيُحذف مع المركز:</AppText>
+            <AppText variant="body">{purge ? "سيُمحى مع المركز:" : "يرتبط بالمركز ما يمنع حذفه:"}</AppText>
             {[
               ["الطلاب", deleteSummary.students],
               ["المعلمون", deleteSummary.teachers],
               ["الحلقات", deleteSummary.halaqat],
               ["المستخدمون", deleteSummary.users],
-              ["سجلات الحضور", deleteSummary.attendances],
+              ["سجلات الحضور", deleteSummary.attendanceRecords],
               ["سجلات الحفظ", deleteSummary.memorizationRecords],
+              ["الخطط", deleteSummary.plans],
             ]
-              .filter(([, value]) => value !== undefined)
+              .filter(([, value]) => value)
               .map(([label, value]) => (
                 <View key={label} style={styles.summaryRow}>
                   <AppText variant="body" color={colors.textMuted} style={{ flex: 1 }}>
@@ -362,9 +387,34 @@ export default function CentersScreen() {
                   <AppText variant="bodyBold">{value}</AppText>
                 </View>
               ))}
+
+            {purge ? (
+              <View style={{ gap: spacing.sm }}>
+                <Notice tone="error">
+                  تختفي كل البيانات أعلاه نهائياً ولا تُسترجع إلا من نسخة احتياطية. والحسابات التي سجّلت في مركز آخر
+                  تُفصل وتُعطَّل بدل حذفها، ويبقى أثر العملية في سجل التدقيق.
+                </Notice>
+                <TextField
+                  label="اكتب اسم المركز للتأكيد"
+                  value={typedName}
+                  onChangeText={setTypedName}
+                  placeholder={deleteTarget?.centerName}
+                />
+              </View>
+            ) : deleteTarget?.isActive ? (
+              <Notice tone="warning">
+                أوقف المركز أولاً إن أردت محوه بكل بياناته. الإيقاف يكشف ما يتوقف قبل أن تختفي البيانات.
+              </Notice>
+            ) : (
+              <Button
+                title="أريد المحو النهائي"
+                icon="trash"
+                tone="danger"
+                size="sm"
+                onPress={() => setPurge(true)}
+              />
+            )}
           </View>
-        ) : (
-          <LoadingView label="جارٍ حساب ما سيُحذف…" style={{ paddingVertical: 16 }} />
         )}
       </Dialog>
     </Screen>

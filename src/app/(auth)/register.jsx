@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import AppText from "@/components/AppText";
 import AuthShell from "@/components/auth/AuthShell";
 import Badge from "@/components/Badge";
 import Button from "@/components/Button";
+import OutlineButton from "@/components/auth/OutlineButton";
 import Icon from "@/components/Icon";
 import Notice from "@/components/Notice";
 import TextField from "@/components/TextField";
@@ -12,7 +13,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
 import { makeStyles, useColors } from "@/lib/appearance";
-import { fonts, radius, spacing } from "@/theme";
+import { radius, spacing } from "@/theme";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -192,11 +193,10 @@ export default function RegisterScreen() {
         returnKeyType="done"
         onSubmitEditing={checkCode}
       />
-      <Button
+      <OutlineButton
         title={checkedCode ? "تحديث الحلقات" : "عرض حلقات المركز"}
         icon="groups"
-        tone="soft"
-        size="sm"
+        height={48}
         loading={checking}
         onPress={checkCode}
       />
@@ -284,12 +284,18 @@ export default function RegisterScreen() {
       <Button title="إنشاء الحساب" icon="personAdd" loading={submitting} onPress={submit} style={{ marginTop: 6 }} />
 
       <View style={styles.footer}>
-        <AppText variant="body" color={colors.textMuted}>
-          لديك حساب؟
-        </AppText>
-        <Link href="/login" style={styles.link}>
-          سجّل الدخول
-        </Link>
+        <View style={styles.dividerRow}>
+          <View style={styles.line} />
+          <AppText variant="caption" color={colors.textMuted}>
+            لديك حساب؟
+          </AppText>
+          <View style={styles.line} />
+        </View>
+        <OutlineButton
+          title="تسجيل الدخول"
+          icon="key"
+          onPress={() => router.replace("/login")}
+        />
       </View>
     </AuthShell>
   );
@@ -320,6 +326,7 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: "center",
   },
   radioActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  footer: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 10 },
-  link: { fontFamily: fonts.bold, fontSize: 14, color: colors.primaryText },
+  footer: { gap: 14, marginTop: 18 },
+  dividerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  line: { flex: 1, height: 1, backgroundColor: colors.borderStrong },
 }));

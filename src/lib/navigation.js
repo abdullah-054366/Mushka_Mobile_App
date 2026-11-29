@@ -23,7 +23,7 @@ export const IMPLEMENTED = new Set(NAV_ITEMS.map((item) => item.name));
 // ما يظهر مباشرة في الشريط السفلي لكل دور؛ الباقي في «المزيد» (مطابق للويب).
 const MOBILE_PRIMARY = {
   Student: ["index", "student", "plans", "attendance"],
-  Teacher: ["index", "memorization", "attendance", "students"],
+  Teacher: ["index", "memorization", "attendance", "plans"],
   CenterAdmin: ["index", "groups", "teachers", "students"],
   Admin: ["index", "centers", "users", "groups"],
   PlatformAdmin: ["index", "centers", "users", "groups"],

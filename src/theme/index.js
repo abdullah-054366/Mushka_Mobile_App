@@ -180,6 +180,8 @@ export const fonts = {
   semibold: "Tajawal_700Bold",
   bold: "Tajawal_700Bold",
   extrabold: "Tajawal_800ExtraBold",
+  // خط اسم «وِرْد» في الشعار فقط
+  brand: "ReemKufi_700Bold",
 };
 
 // مقاسات Tailwind بالبكسل

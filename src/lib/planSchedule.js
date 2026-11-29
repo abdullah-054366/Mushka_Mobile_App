@@ -14,6 +14,30 @@ const addDays = (key, days) => {
   return dateKey(d);
 };
 
+/** آخر يوم في شهر "YYYY-MM". */
+export function monthEndKey(monthKey) {
+  const [year, month] = String(monthKey).split("-").map(Number);
+  return dateKey(new Date(Date.UTC(year, month, 0)));
+}
+
+/** آخر يوم في المدّة التي تبدأ بشهر monthKey وتستمر months شهراً. */
+export function spanEndKey(monthKey, months = 1) {
+  const [year, month] = String(monthKey).split("-").map(Number);
+  const span = Math.max(1, Number(months) || 1);
+  return dateKey(new Date(Date.UTC(year, month - 1 + span, 0)));
+}
+
+/** عدد أيام الخطة (أيام الأسبوع المختارة) بين تاريخين بالضمّ. */
+export function planDayCount(fromKey, toKey, daysOfWeek) {
+  const planDays = daysOfWeek instanceof Set ? daysOfWeek : new Set((daysOfWeek ?? []).map(Number));
+  if (!planDays.size || !fromKey || !toKey || fromKey > toKey) return 0;
+  let count = 0;
+  for (let i = 0, day = fromKey; i < MAX_DAYS && day <= toKey; i += 1, day = addDays(day, 1)) {
+    if (planDays.has(new Date(`${day}T00:00:00Z`).getUTCDay())) count += 1;
+  }
+  return count;
+}
+
 /** "صفحة"/"صفحتان"/"5 صفحات"/"ثلث صفحة" ... لمقدار بالأسطر. */
 export function amountLabel(lines) {
   if (!(lines > 0)) return "0";
@@ -71,14 +95,23 @@ function refOf(id) {
 export function buildPlanView({ plan, rawRecords, calculator, today, monthKey }) {
   const wantedType = plan.type === 1 || plan.type === "review" ? "review" : "memorization";
   const startDate = String(plan.startDate).slice(0, 10);
+  const endDate = plan.endDate ? String(plan.endDate).slice(0, 10) : null;
   const planDays = new Set((plan.daysOfWeek ?? []).map(Number));
-  const perSessionLines = Math.max(1, plan.pagesPerSession) * LINES_PER_PAGE;
   const rounds = wantedType === "review" ? Math.max(1, plan.targetRounds) : 1;
 
   const { first: firstId, last: lastId } = pagesInRange(plan);
   const rangeStart = spanOfId(calculator, firstId).start;
   const rangeLines = spanOfId(calculator, lastId).end - rangeStart;
   const totalLines = rangeLines * rounds;
+
+  // خطة محدّدة المدّة (شهريّة): المقدار مخرَج لا مدخل — النطاق موزّعاً على جلسات
+  // المدّة، ولو جاء كسراً من صفحة. وبلا endDate تبقى الخطة مفتوحة النهاية
+  // ويحكمها pagesPerSession كما كانت.
+  const boundedSessions = endDate ? planDayCount(startDate, endDate, planDays) : 0;
+  // deriveAmount يأتي من الخطة صريحاً: المعلّم إمّا يثبّت المدّة فيُشتقّ المقدار،
+  // أو يثبّت المقدار فتكون المدّة نافذة تُقفل الخطة بانتهائها على ما أُنجز.
+  const derived = plan.deriveAmount === true && boundedSessions > 0;
+  const perSessionLines = derived ? totalLines / boundedSessions : Math.max(1, plan.pagesPerSession) * LINES_PER_PAGE;
 
   // جلسات الطالب الفعلية ضمن الخطة
   const normalized = rawRecords
@@ -113,9 +146,8 @@ export function buildPlanView({ plan, rawRecords, calculator, today, monthKey })
   }
 
   // عدّاد أيام الخطة من تاريخ البداية: n(d) = ترتيب اليوم بين أيام الخطة.
-  const [year, month] = monthKey.split("-").map(Number);
   const monthStart = `${monthKey}-01`;
-  const monthEnd = dateKey(new Date(Date.UTC(year, month, 0)));
+  const monthEnd = monthEndKey(monthKey);
   const chainEnd = monthEnd > today ? monthEnd : today;
 
   const rows = [];
@@ -128,7 +160,9 @@ export function buildPlanView({ plan, rawRecords, calculator, today, monthKey })
 
   for (let i = 0, day = startDate; i < MAX_DAYS && day <= chainEnd; i += 1, day = addDays(day, 1)) {
     const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
-    const isPlanDay = planDays.has(weekday);
+    // بعد تاريخ النهاية لا جلسات مطلوبة: لا فائتة ولا قادمة. وما سُمِّع بعدها
+    // يظهر «خارج أيام الخطة» لأنّ isPlanDay صار false.
+    const isPlanDay = planDays.has(weekday) && !(endDate && day > endDate);
     if (isPlanDay) ordinal += 1;
     const inMonth = day >= monthStart && day <= monthEnd;
     const daySessions = sessionsByDate.get(day) ?? [];
@@ -192,6 +226,13 @@ export function buildPlanView({ plan, rawRecords, calculator, today, monthKey })
       doneLines,
       progress: totalLines ? Math.min(100, Math.round((doneLines / totalLines) * 100)) : 0,
       completed,
+      endDate,
+      sessionCount: boundedSessions || 0,
+      derived,
+      perSessionLines,
+      remainingLines: Math.max(0, totalLines - position),
+      // أُقفلت ناقصة: مضى تاريخ النهاية ولم يكتمل النطاق.
+      closedIncomplete: Boolean(endDate) && endDate < today && !completed,
       monthPlannedLines: plannedLines,
       monthDoneLines: doneInMonthLines,
       monthMissedLines: missedLines,
@@ -200,10 +241,31 @@ export function buildPlanView({ plan, rawRecords, calculator, today, monthKey })
   };
 }
 
-/** عدد الجلسات المطلوبة لإنهاء الخطة (للبطاقات): ⌈أسطر النطاق ÷ أسطر الجلسة⌉ × الدورات. */
-export function targetSessionCount(plan, calculator) {
-  const { first, last } = pagesInRange(plan);
-  const lines = spanOfId(calculator, last).end - spanOfId(calculator, first).start;
-  const rounds = plan.type === 1 || plan.type === "review" ? Math.max(1, plan.targetRounds) : 1;
-  return Math.max(1, Math.ceil(lines / (Math.max(1, plan.pagesPerSession) * LINES_PER_PAGE)) * rounds);
+/**
+ * تقدير خطة محدّدة المدّة قبل حفظها: عدد الجلسات ومقدار كلّ جلسة.
+ * يُعيد null إن كان النطاق أو الأيام غير صالحة.
+ * pagesPerSession المُعاد تقريبٌ للتخزين فقط؛ المصدر الحقيقي هو endDate.
+ */
+export function estimateBoundedPlan({ plan, calculator }) {
+  const startDate = String(plan.startDate ?? "").slice(0, 10);
+  const endDate = String(plan.endDate ?? "").slice(0, 10);
+  const sessions = planDayCount(startDate, endDate, plan.daysOfWeek);
+  if (!sessions) return null;
+  try {
+    const { first, last } = pagesInRange(plan);
+    const rangeLines = spanOfId(calculator, last).end - spanOfId(calculator, first).start;
+    const rounds = plan.type === 1 || plan.type === "review" ? Math.max(1, Number(plan.targetRounds) || 1) : 1;
+    const totalLines = rangeLines * rounds;
+    if (!(totalLines > 0)) return null; // نطاق مقلوب أو فارغ
+    const linesPerSession = totalLines / sessions;
+    return {
+      sessions,
+      totalLines,
+      linesPerSession,
+      totalPages: Math.round((totalLines / LINES_PER_PAGE) * 10) / 10,
+      pagesPerSession: Math.min(604, Math.max(1, Math.round(linesPerSession / LINES_PER_PAGE))),
+    };
+  } catch {
+    return null;
+  }
 }
