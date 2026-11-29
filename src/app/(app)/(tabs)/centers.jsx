@@ -124,7 +124,8 @@ export default function CentersScreen() {
   });
 
   const { exporting, exportTable } = useExport();
-  const centers = Array.isArray(data) ? data : [];
+  // مرجع ثابت ما لم تتغيّر البيانات، وإلا أُعيد حساب كل useMemo يعتمد عليها في كل رندر.
+  const centers = useMemo(() => (Array.isArray(data) ? data : []), [data]);
   const activeCount = centers.filter((c) => c.isActive).length;
 
   const filtered = useMemo(() => {

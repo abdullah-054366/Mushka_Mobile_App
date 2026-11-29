@@ -18,6 +18,7 @@ import SelectField from "@/components/SelectField";
 import CardRow from "@/components/CardRow";
 import StatCard from "@/components/StatCard";
 import { EmptyState, ErrorState, LoadingView } from "@/components/StateViews";
+import DaysPicker, { parseDays } from "@/components/DaysPicker";
 import SwitchRow from "@/components/SwitchRow";
 import TextField from "@/components/TextField";
 import { useApi } from "@/hooks/useApi";
@@ -33,7 +34,9 @@ const FILTERS = [
   { value: "inactive", label: "موقوفة" },
 ];
 
-const EMPTY = { halaqaName: "", description: "", centerId: "", teacherId: "", isActive: true };
+const EMPTY = { halaqaName: "", description: "", centerId: "", teacherId: "", days: "0,1,2,3,4", isActive: true };
+
+
 
 export default function GroupsScreen() {
   const colors = useColors();
@@ -58,7 +61,8 @@ export default function GroupsScreen() {
   const { data: centers } = useApi(getCenters, [], { enabled: isAdmin, fallbackError: "" });
   const { data: teachers } = useApi(getTeachers, [], { enabled: canManageGroups, fallbackError: "" });
 
-  const groups = Array.isArray(data) ? data : [];
+  // مرجع ثابت ما لم تتغيّر البيانات، وإلا أُعيد حساب كل useMemo يعتمد عليها في كل رندر.
+  const groups = useMemo(() => (Array.isArray(data) ? data : []), [data]);
   const activeCount = groups.filter((g) => g.isActive).length;
   const totalStudents = groups.reduce((sum, g) => sum + (g.studentCount || 0), 0);
 
@@ -103,6 +107,7 @@ export default function GroupsScreen() {
       description: editing.description ?? "",
       centerId: String(editing.centerId ?? (isAdmin ? "" : user?.centerId ?? "")),
       teacherId: editing.teacherId ? String(editing.teacherId) : "",
+      days: editing.days ?? "0,1,2,3,4",
       isActive: editing.isActive ?? true,
     });
     setDialogError("");
@@ -116,6 +121,7 @@ export default function GroupsScreen() {
   async function submit() {
     if (!form.halaqaName.trim()) return setDialogError("اسم الحلقة مطلوب.");
     if (isAdmin && !form.centerId) return setDialogError("اختر المركز.");
+    if (parseDays(form.days).length === 0) return setDialogError("اختر يوم انعقاد واحداً على الأقل.");
     setDialogBusy(true);
     setDialogError("");
     try {
@@ -124,6 +130,7 @@ export default function GroupsScreen() {
         teacherId: Number(form.teacherId) || null,
         halaqaName: form.halaqaName.trim(),
         description: form.description.trim() || null,
+        days: form.days,
         isActive: form.isActive,
       };
       if (isNew) {
@@ -266,6 +273,7 @@ export default function GroupsScreen() {
             isAdmin && !form.centerId ? "اختر المركز أولاً" : teacherOptions.length ? "اختر المعلم" : "لا يوجد معلمون"
           }
         />
+        <DaysPicker value={form.days} onChange={set("days")} />
         <TextField label="الوصف (اختياري)" value={form.description} onChangeText={set("description")} maxLength={250} multiline />
         <SwitchRow label="الحلقة نشطة" value={form.isActive} onValueChange={set("isActive")} />
       </Dialog>

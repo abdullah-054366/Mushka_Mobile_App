@@ -54,7 +54,8 @@ export default function TeachersScreen() {
   });
   const { data: centers } = useApi(getCenters, [], { enabled: isAdmin, fallbackError: "" });
 
-  const teachers = Array.isArray(data) ? data : [];
+  // مرجع ثابت ما لم تتغيّر البيانات، وإلا أُعيد حساب كل useMemo يعتمد عليها في كل رندر.
+  const teachers = useMemo(() => (Array.isArray(data) ? data : []), [data]);
   const activeCount = teachers.filter((t) => t.isActive).length;
   const isNew = editing && !editing.teacherId;
 

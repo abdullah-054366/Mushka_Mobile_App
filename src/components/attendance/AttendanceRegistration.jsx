@@ -14,9 +14,14 @@ import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
 import { ATTENDANCE_STATUSES, asList, statusTone } from "@/lib/attendance";
 import DateField, { formatShortDate } from "@/components/DateField";
+import { parseDays } from "@/components/DaysPicker";
+import Notice from "@/components/Notice";
+import TextField from "@/components/TextField";
 import { todayISO } from "@/lib/format";
 import { makeStyles, useColors } from "@/lib/appearance";
 import { radius, spacing } from "@/theme";
+
+const WEEKDAY_NAMES = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 
 // تسجيل الحضور لحلقة في يوم محدد (مطابق لصفحة الويب AttendanceRegistration).
 export default function AttendanceRegistration() {
@@ -26,6 +31,7 @@ export default function AttendanceRegistration() {
   const [halaqas, setHalaqas] = useState([]);
   const [halaqaId, setHalaqaId] = useState("");
   const [date, setDate] = useState(today);
+  const [offDayReason, setOffDayReason] = useState("");
   const [students, setStudents] = useState([]);
   const [statusBy, setStatusBy] = useState({});
   const [notesBy, setNotesBy] = useState({});
@@ -164,6 +170,8 @@ export default function AttendanceRegistration() {
     if (!allMarked) return toast.error("حدّد حالة كل طالب قبل الحفظ.");
     const halaqa = halaqas.find((h) => String(h.halaqaId) === halaqaId);
     if (!halaqa) return toast.error("اختر الحلقة أولاً.");
+    if (isOffDay && offDayReason.trim().length < 3)
+      return toast.error("اكتب سبب التسجيل في يوم ليس من أيام الحلقة.");
 
     setSaving(true);
     try {
@@ -175,9 +183,10 @@ export default function AttendanceRegistration() {
         status: statusBy[s.studentId],
         notes: notesBy[s.studentId]?.trim() || null,
       }));
-      const result = await saveAttendance(payload);
+      const result = await saveAttendance(payload, isOffDay ? offDayReason.trim() : undefined);
       toast.success(`تم حفظ حضور ${result?.savedCount ?? payload.length} طالباً بتاريخ ${date}.`);
       setDirty(false);
+      setOffDayReason("");
       setTick((t) => t + 1);
     } catch (e) {
       toast.error(apiErrorMessage(e));
@@ -193,6 +202,11 @@ export default function AttendanceRegistration() {
   }));
 
   const halaqa = halaqas.find((h) => String(h.halaqaId) === halaqaId);
+
+  // يوم ليس من أيام الحلقة: الخادم يرفضه إلا بسبب مكتوب.
+  const halaqaDays = parseDays(halaqa?.days);
+  const weekday = date ? new Date(`${date}T00:00:00Z`).getUTCDay() : null;
+  const isOffDay = Boolean(halaqa) && halaqaDays.length > 0 && weekday !== null && !halaqaDays.includes(weekday);
   const callDone = students.filter((st) => statusBy[st.studentId]).length;
 
   return (
@@ -255,6 +269,21 @@ export default function AttendanceRegistration() {
             </Pressable>
           )}
         />
+
+        {isOffDay ? (
+          <View style={{ gap: spacing.sm }}>
+            <Notice tone="warning">
+              {WEEKDAY_NAMES[weekday]} ليس من أيام {halaqa?.halaqaName}. للتسجيل الاستثنائي اكتب السبب؛ يُحفظ في سجل التدقيق.
+            </Notice>
+            <TextField
+              label="سبب التسجيل في هذا اليوم"
+              value={offDayReason}
+              onChangeText={setOffDayReason}
+              maxLength={200}
+              placeholder="جلسة تعويضية مثلاً"
+            />
+          </View>
+        ) : null}
 
         {students.length ? (
           <View style={styles.actions}>

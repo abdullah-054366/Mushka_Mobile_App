@@ -56,7 +56,8 @@ export default function UsersScreen() {
   const { data: roles } = useApi(getRoles, [], { fallbackError: "" });
   const { data: centers } = useApi(getCenters, [], { fallbackError: "" });
 
-  const users = Array.isArray(data) ? data : [];
+  // مرجع ثابت ما لم تتغيّر البيانات، وإلا أُعيد حساب كل useMemo يعتمد عليها في كل رندر.
+  const users = useMemo(() => (Array.isArray(data) ? data : []), [data]);
   const activeCount = users.filter((u) => u.isActive).length;
   const isNew = editing && !editing.userId;
   // المعلم والطالب لا يُغيَّر دورهما من هنا (لهما شاشتاهما).

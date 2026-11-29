@@ -6,6 +6,7 @@ import {
   getMemorizationStudents,
   saveMemorizationRecords,
 } from "@/api/memorization";
+import { getAttendance } from "@/api/attendance";
 import AppText from "@/components/AppText";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
@@ -70,6 +71,7 @@ export default function MemorizationScreen() {
   const [usage, setUsage] = useState(null);
   const [usageTick, setUsageTick] = useState(0);
   const [dayRecords, setDayRecords] = useState([]);
+  const [absentIds, setAbsentIds] = useState(() => new Set());
   const [viewing, setViewing] = useState(null);
   // معرّف جلسة واحد لكل محاولة حفظ: يمنع تكرار الجلسة عند إعادة المحاولة.
   const sessionIdRef = useRef(null);
@@ -91,6 +93,25 @@ export default function MemorizationScreen() {
   useEffect(() => {
     loadStudents();
   }, []);
+
+  // الغائبون والمستأذنون في هذا اليوم: الخادم يرفض التسميع لهم، فنمنعه هنا
+  // بسبب ظاهر بدل أن يصطدم المعلّم برسالة بعد ملء النموذج كاملاً.
+  useEffect(() => {
+    if (!date) return undefined;
+    let alive = true;
+    getAttendance({ from: date, to: date })
+      .then((data) => {
+        if (!alive) return;
+        const rows = Array.isArray(data) ? data : [];
+        setAbsentIds(new Set(
+          rows.filter((row) => row.status === 2 || row.status === 4).map((row) => row.studentId),
+        ));
+      })
+      .catch(() => alive && setAbsentIds(new Set()));
+    return () => {
+      alive = false;
+    };
+  }, [date]);
 
   // من سُجّل له في التاريخ المختار: متابعة للمعلم، لا اختيار للطالب.
   useEffect(() => {
@@ -154,8 +175,13 @@ export default function MemorizationScreen() {
 
 
   const studentOptions = useMemo(
-    () => students.map((s) => ({ value: String(s.id), label: s.name, description: s.group })),
-    [students],
+    () => students.map((s) => ({
+      value: String(s.id),
+      label: s.name,
+      description: absentIds.has(s.id) ? "غائب اليوم — لا يمكن التسميع" : s.group,
+      disabled: absentIds.has(s.id),
+    })),
+    [students, absentIds],
   );
 
   function onFromSurah(v) {

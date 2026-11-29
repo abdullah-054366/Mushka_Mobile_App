@@ -46,7 +46,8 @@ export default function StudentsScreen() {
     { fallbackError: "تعذّر تحميل بيانات الطلاب." },
   );
 
-  const students = data ?? [];
+  // مرجع ثابت ما لم تتغيّر البيانات، وإلا أُعيد حساب كل useMemo يعتمد عليها في كل رندر.
+  const students = useMemo(() => data ?? [], [data]);
   const activeCount = students.filter((s) => s.active).length;
 
   const filtered = useMemo(() => {

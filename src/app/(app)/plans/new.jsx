@@ -17,6 +17,7 @@ import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
 import { formatDate, todayISO } from "@/lib/format";
+import { parseDays } from "@/components/DaysPicker";
 import { amountLabel, estimateBoundedPlan, spanEndKey, WEEKDAYS } from "@/lib/planSchedule";
 import { LINES_PER_PAGE } from "@/lib/quranLines";
 import { lineCalculator, plainSurahName, SURAHS } from "@/lib/quran";
@@ -72,7 +73,9 @@ export default function NewPlanScreen() {
   const [pagesPerSession, setPagesPerSession] = useState("1");
   const [targetRounds, setTargetRounds] = useState("4");
   const [startDate, setStartDate] = useState(today);
-  const [days, setDays] = useState([0, 2, 4]);
+  const [pickedDays, setPickedDays] = useState([0, 2, 4]);
+  // المعلّم غيّر الأيام يدوياً: لا نكتب فوق اختياره عند تبديل الطالب.
+  const [daysTouched, setDaysTouched] = useState(false);
   const [mode, setMode] = useState("monthly");
   const [months, setMonths] = useState("1");
   const [amountMode, setAmountMode] = useState("derived");
@@ -102,7 +105,7 @@ export default function NewPlanScreen() {
     setPagesPerSession(String(existing.pagesPerSession));
     setTargetRounds(String(existing.targetRounds));
     setStartDate(start);
-    setDays([...(existing.daysOfWeek ?? [])].sort((a, b) => a - b));
+    setPickedDays([...(existing.daysOfWeek ?? [])].sort((a, b) => a - b));
     setMode(end ? "monthly" : "open");
     setMonths(end ? String(monthSpan(start, end)) : "1");
     setAmountMode(existing.deriveAmount ? "derived" : "fixed");
@@ -113,6 +116,24 @@ export default function NewPlanScreen() {
     () => (isMonthly ? spanEndKey(startDate.slice(0, 7), Number(months)) : null),
     [isMonthly, startDate, months],
   );
+
+  const { data: students, loading: loadingStudents } = useApi(getStudents, [], {
+    fallbackError: "تعذّر تحميل الطلاب.",
+  });
+
+  const selectedStudent = (students ?? []).find((s) => String(s.studentId) === studentId);
+  // المفتاح نص لا مصفوفة: مرجع ثابت ما لم تتغيّر حلقة الطالب فعلاً.
+  const halaqaDaysText = selectedStudent?.halaqaDays ?? "";
+  const halaqaDays = useMemo(() => parseDays(halaqaDaysText), [halaqaDaysText]);
+
+  // خطة جديدة: الأيام المعروضة هي أيام حلقة الطالب حتى يغيّرها المعلّم.
+  // اشتقاق لا مزامنة: لا أثر يكتب فوق الحالة، فيتبع تبديلُ الطالب الحلقةَ تلقائياً.
+  const days = useMemo(
+    () => (!isEdit && !daysTouched && halaqaDays.length > 0 ? halaqaDays : pickedDays),
+    [isEdit, daysTouched, halaqaDays, pickedDays],
+  );
+
+  const outsideHalaqa = halaqaDays.length > 0 ? days.filter((day) => !halaqaDays.includes(day)) : [];
 
   // عدد جلسات المدّة ومقدار كلٍّ منها لو اشتُقّ من النطاق.
   const bounded = useMemo(() => {
@@ -144,10 +165,6 @@ export default function NewPlanScreen() {
     };
   }, [isMonthly, amountMode, bounded, pagesPerSession]);
 
-  const { data: students, loading: loadingStudents } = useApi(getStudents, [], {
-    fallbackError: "تعذّر تحميل الطلاب.",
-  });
-
   const studentOptions = useMemo(
     () =>
       (students ?? []).map((s) => ({
@@ -175,7 +192,11 @@ export default function NewPlanScreen() {
   }, [fromSurah, toSurah, pagesPerSession, targetRounds, isReview]);
 
   function toggleDay(index) {
-    setDays((cur) => (cur.includes(index) ? cur.filter((d) => d !== index) : [...cur, index].sort()));
+    const next = new Set(days);
+    if (next.has(index)) next.delete(index);
+    else next.add(index);
+    setDaysTouched(true);
+    setPickedDays(WEEKDAYS.map((_, day) => day).filter((day) => next.has(day)));
   }
 
   function changeType(value) {
@@ -354,6 +375,12 @@ export default function NewPlanScreen() {
                   );
                 })}
               </View>
+              {outsideHalaqa.length > 0 ? (
+                <Notice tone="warning" style={{ marginTop: spacing.sm }}>
+                  {outsideHalaqa.map((day) => WEEKDAYS[day]).join("، ")} ليست من أيام حلقة الطالب،
+                  فلن يُسجَّل فيها حضور ولا تسميع.
+                </Notice>
+              ) : null}
             </View>
 
             {isDerived && bounded ? (
