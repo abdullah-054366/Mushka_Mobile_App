@@ -5,12 +5,12 @@ import { useAuth } from "@/auth/AuthContext";
 import AppText from "@/components/AppText";
 import Screen from "@/components/Screen";
 import ActionCard from "@/components/dashboard/ActionCard";
-import CenterStats from "@/components/dashboard/CenterStats";
+import { useCenterStats } from "@/components/dashboard/CenterStats";
 import Leaderboard from "@/components/dashboard/Leaderboard";
 import PlatformOverview from "@/components/dashboard/PlatformOverview";
 import WelcomeBanner from "@/components/dashboard/WelcomeBanner";
 import { getNavItems } from "@/lib/navigation";
-import { ADMINS, STAFF, hasRole } from "@/lib/roles";
+import { ADMINS, CENTER_ONLY, hasRole } from "@/lib/roles";
 import { makeStyles } from "@/lib/appearance";
 import { spacing } from "@/theme";
 
@@ -22,8 +22,10 @@ export default function HomeScreen() {
 
   const role = user?.role;
   const isAdmin = hasRole(role, ADMINS);
-  const isCenterStaff = hasRole(role, STAFF) && !isAdmin;
-  const canRecordAttendance = hasRole(role, STAFF);
+  const isCenterStaff = hasRole(role, CENTER_ONLY);
+  const canRecordAttendance = hasRole(role, CENTER_ONLY);
+  // إحصاءات المركز تظهر داخل بطاقة الترحيب بدل بطاقتين منفصلتين.
+  const centerStats = useCenterStats(refreshKey, isCenterStaff);
 
   // بطاقات التنقّل السريع. لإضافة واحدة أضف سطراً هنا؛ ولحذفها احذف سطرها.
   // التصفية تعتمد على getNavItems فلا تظهر بطاقة لشاشة لا يملكها هذا الدور.
@@ -48,10 +50,9 @@ export default function HomeScreen() {
 
   return (
     <Screen onRefresh={async () => setRefreshKey((k) => k + 1)}>
-      <WelcomeBanner user={user} />
+      <WelcomeBanner user={user} stats={isCenterStaff ? centerStats : null} />
 
       {isAdmin ? <PlatformOverview refreshKey={refreshKey} /> : null}
-      {isCenterStaff ? <CenterStats refreshKey={refreshKey} /> : null}
 
       {/* المتميّزون للمعلّم ومسؤول المركز والطالب؛ مدير المنصّة لا يرى بيانات الطلاب. */}
       {!isAdmin ? <Leaderboard refreshKey={refreshKey} /> : null}

@@ -25,10 +25,13 @@ export default function Chips({ options, value, onChange, columns = 2, size = "m
               accessibilityLabel={o.label}
               style={[styles.segment, { minHeight: size === "sm" ? 36 : 40 }, active && styles.segmentActive]}
             >
+              {/* يصغّر الخط قليلاً عند الحاجة حتى يظهر النص كاملاً بدل قصّه بنقاط (…) */}
               <AppText
-                style={{ fontFamily: fonts.bold, fontSize: size === "sm" ? 12 : 14 }}
+                style={{ fontFamily: fonts.bold, fontSize: size === "sm" ? 12 : 14, textAlign: "center" }}
                 color={active ? colors.onPrimary : colors.slate600}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
               >
                 {o.label}
               </AppText>
@@ -75,8 +78,8 @@ export default function Chips({ options, value, onChange, columns = 2, size = "m
 
 const useStyles = makeStyles((colors) => ({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between" },
-  track: { flexDirection: "row", gap: 6, backgroundColor: colors.slate100, padding: 4, borderRadius: radius.lg },
-  segment: { flex: 1, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
+  track: { flexDirection: "row", gap: 4, backgroundColor: colors.slate100, padding: 4, borderRadius: radius.lg },
+  segment: { flex: 1, minWidth: 0, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   segmentActive: { backgroundColor: colors.primary },
   chip: {
     borderRadius: radius.lg,

@@ -25,3 +25,21 @@ export async function shareTable({ fileName, sheetName, headers, rows, colWidths
     colWidths: colWidths ?? headers.map(() => 18),
   });
 }
+
+// PDF من HTML: محرّك النظام يرسم العربية رسماً صحيحاً، بخلاف مكتبات PDF
+// التي تحتاج خطاً مضمَّناً ومعالجة اتصال الحروف.
+export async function sharePdf({ fileName, html }) {
+  const Print = await import("expo-print");
+  const { uri } = await Print.printToFileAsync({ html });
+
+  if (!(await Sharing.isAvailableAsync())) {
+    throw new Error("المشاركة غير متاحة على هذا الجهاز.");
+  }
+
+  const safeName = String(fileName).replace(/[\\/:*?"<>|]/g, " ").trim() || "تقرير";
+  await Sharing.shareAsync(uri, {
+    mimeType: "application/pdf",
+    UTI: "com.adobe.pdf",
+    dialogTitle: safeName,
+  });
+}

@@ -1,6 +1,8 @@
 export const ADMINS = ["PlatformAdmin", "Admin"];
-export const CENTER_STAFF = [...ADMINS, "CenterAdmin"];
-export const STAFF = [...CENTER_STAFF, "Teacher"];
+
+// بيانات المركز التشغيلية (طلاب، مدرسون، حضور، خطط، سجلات، حلقات) ملك المركز
+// لا المنصّة، فلا تظهر لمدير المنصّة. إدارته: المراكز والحسابات والتدقيق والنظام.
+export const CENTER_ONLY = ["CenterAdmin", "Teacher"];
 
 export const ROLE_TITLES = {
   PlatformAdmin: "مسؤول المنصة",

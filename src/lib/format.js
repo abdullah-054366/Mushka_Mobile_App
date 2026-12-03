@@ -25,3 +25,28 @@ export function formatLongToday() {
     timeZone: APP_TIMEZONE,
   }).format(new Date());
 }
+
+// سطر تاريخ بطاقة الترحيب: "الخميس ١٢ جمادى الآخرة · 3 ديسمبر"
+// الهجري بتقويم أم القرى، والميلادي يوم وشهر فقط.
+export function formatTodayLine() {
+  const now = new Date();
+  const gregorian = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", {
+    day: "numeric",
+    month: "long",
+    timeZone: APP_TIMEZONE,
+  }).format(now);
+  let hijri;
+  try {
+    hijri = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: APP_TIMEZONE,
+    }).format(now);
+  } catch {
+    return formatLongToday();
+  }
+  // إن تجاهل المحرّك التقويم الهجري يخرج الشهر ميلادياً: لا نكرّر التاريخ نفسه.
+  const gregorianMonth = gregorian.replace(/[0-9\s]/g, "");
+  return hijri.includes(gregorianMonth) ? hijri : `${hijri} · ${gregorian}`;
+}

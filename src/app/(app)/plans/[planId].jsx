@@ -20,7 +20,7 @@ import { asList } from "@/lib/attendance";
 import { todayISO } from "@/lib/format";
 import { amountLabel, buildPlanView, WEEKDAYS } from "@/lib/planSchedule";
 import { gradeFromNotes, lineCalculator, plainSurahName } from "@/lib/quran";
-import { STAFF, hasRole } from "@/lib/roles";
+import { CENTER_ONLY, hasRole } from "@/lib/roles";
 import { makeStyles, useColors, makeTokens } from "@/lib/appearance";
 import { radius, spacing } from "@/theme";
 
@@ -63,7 +63,7 @@ export default function PlanScheduleScreen() {
   const { planId } = useLocalSearchParams();
   const router = useRouter();
   const { role } = useAuth();
-  const isStaff = hasRole(role, STAFF);
+  const isStaff = hasRole(role, CENTER_ONLY);
   const toast = useToast();
   const today = todayISO();
   const [month, setMonth] = useState(today.slice(0, 7));

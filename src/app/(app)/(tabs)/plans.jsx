@@ -19,7 +19,7 @@ import { asList } from "@/lib/attendance";
 import { todayISO } from "@/lib/format";
 import { amountLabel, buildPlanView, WEEKDAYS } from "@/lib/planSchedule";
 import { lineCalculator, plainSurahName } from "@/lib/quran";
-import { STAFF, hasRole } from "@/lib/roles";
+import { CENTER_ONLY, hasRole } from "@/lib/roles";
 import { makeStyles, makeTokens, useColors } from "@/lib/appearance";
 import { radius, spacing } from "@/theme";
 
@@ -215,7 +215,7 @@ export default function PlansScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { role } = useAuth();
-  const isStaff = hasRole(role, STAFF);
+  const isStaff = hasRole(role, CENTER_ONLY);
 
   const [type, setType] = useState("all");
   const [search, setSearch] = useState("");

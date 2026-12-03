@@ -22,6 +22,7 @@ export default function Dialog({
   submitTone = "primary",
   submitIcon = "check",
   submitDisabled = false,
+  hideCancel = false,
   children,
 }) {
   const colors = useColors();
@@ -62,7 +63,9 @@ export default function Dialog({
         </ScrollView>
 
         <View style={styles.actions}>
-          <Button title="إلغاء" tone="ghost" style={{ flex: 1 }} disabled={busy} onPress={onClose} />
+          {hideCancel ? null : (
+            <Button title="إلغاء" tone="ghost" style={{ flex: 1 }} disabled={busy} onPress={onClose} />
+          )}
           <Button
             title={submitLabel}
             icon={submitIcon}

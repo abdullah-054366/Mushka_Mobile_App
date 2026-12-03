@@ -56,7 +56,14 @@ export default function Button({
       ) : (
         <View style={styles.row}>
           {icon ? <Icon name={icon} size={size === "sm" ? 15 : 17} color={t.fg} /> : null}
-          <AppText style={[styles.label, { color: t.fg, fontSize: size === "sm" ? 12 : 14 }]}>{title}</AppText>
+          <AppText
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={[styles.label, { color: t.fg, fontSize: size === "sm" ? 12 : 14, lineHeight: size === "sm" ? 18 : 20 }]}
+          >
+            {title}
+          </AppText>
           {iconAfter ? <Icon name={iconAfter} size={size === "sm" ? 13 : 15} color={t.fg} /> : null}
         </View>
       )}
@@ -67,6 +74,6 @@ export default function Button({
 const styles = StyleSheet.create({
   // rounded-xl px-5
   base: { borderRadius: radius.lg, alignItems: "center", justifyContent: "center", paddingHorizontal: 18 },
-  row: { flexDirection: "row", alignItems: "center", gap: 7 },
-  label: { fontFamily: fonts.bold },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, maxWidth: "100%" },
+  label: { fontFamily: fonts.bold, textAlign: "center", textAlignVertical: "center", includeFontPadding: false, flexShrink: 1 },
 });

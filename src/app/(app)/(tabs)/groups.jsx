@@ -24,7 +24,7 @@ import TextField from "@/components/TextField";
 import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
-import { ADMINS, CENTER_STAFF, hasRole } from "@/lib/roles";
+import { ADMINS, hasRole } from "@/lib/roles";
 import { makeStyles, useColors } from "@/lib/appearance";
 import { radius, spacing } from "@/theme";
 
@@ -45,7 +45,9 @@ export default function GroupsScreen() {
   const { user } = useAuth();
   const isAdmin = hasRole(user?.role, ADMINS);
   // المعلم يرى حلقاته ويدير طلابها فقط؛ إنشاء الحلقات وتعديلها للإدارة.
-  const canManageGroups = hasRole(user?.role, CENTER_STAFF);
+  // إنشاء الحلقة وتعديلها لمسؤول المركز؛ المعلّم يراها ولا يغيّرها، ومدير
+  // المنصّة لا يصل إلى الشاشة أصلاً.
+  const canManageGroups = user?.role === "CenterAdmin";
 
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -227,13 +229,13 @@ export default function GroupsScreen() {
                 icon="student"
                 tone="soft"
                 size="sm"
-                style={{ flex: 1 }}
+                style={styles.actionBtn}
                 onPress={() => router.push(`/groups/${group.halaqaId}`)}
               />
               {canManageGroups ? (
                 <>
-                  <Button title="تعديل" icon="edit" tone="ghost" size="sm" onPress={() => setEditing(group)} />
-                  <Button title="حذف" icon="trash" tone="ghost" size="sm" onPress={() => confirmDelete(group)} />
+                  <Button title="تعديل" icon="edit" tone="ghost" size="sm" style={styles.actionBtn} onPress={() => setEditing(group)} />
+                  <Button title="حذف" icon="trash" tone="ghost" size="sm" style={styles.actionBtn} onPress={() => confirmDelete(group)} />
                 </>
               ) : null}
             </View>
@@ -295,4 +297,5 @@ const useStyles = makeStyles((colors) => ({
     paddingVertical: 3,
   },
   actions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg },
+  actionBtn: { flex: 1, paddingHorizontal: 8 },
 }));

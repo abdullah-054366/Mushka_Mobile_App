@@ -291,13 +291,13 @@ export default function AttendanceRegistration() {
               title="تحديد الكل حاضر"
               icon="checkCircle"
               tone="soft"
-              style={{ flex: 1 }}
+              style={styles.actionBtn}
               onPress={markAllPresent}
             />
             <Button
               title={callDone && callDone < students.length ? `متابعة المناداة · ${callDone} من ${students.length}` : "المناداة"}
               icon="megaphone"
-              style={{ flex: 1 }}
+              style={styles.actionBtn}
               onPress={openRollCall}
             />
           </View>
@@ -309,7 +309,7 @@ export default function AttendanceRegistration() {
               const tone = statusTone(colors, st.value);
               return (
                 <View key={st.value} style={[styles.countPill, { backgroundColor: tone.bg }]}>
-                  <AppText variant="captionBold" color={tone.fg}>
+                  <AppText variant="captionBold" color={tone.fg} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {st.label} {counts[st.value]}
                   </AppText>
                 </View>
@@ -317,7 +317,7 @@ export default function AttendanceRegistration() {
             })}
             {marked < students.length ? (
               <View style={[styles.countPill, { backgroundColor: colors.slate100 }]}>
-                <AppText variant="captionBold" color={colors.textMuted}>
+                <AppText variant="captionBold" color={colors.textMuted} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                   بلا تحديد {students.length - marked}
                 </AppText>
               </View>
@@ -378,7 +378,9 @@ const useStyles = makeStyles((colors) => ({
     paddingHorizontal: 14,
   },
   actions: { flexDirection: "row", gap: spacing.sm },
-  countsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  countPill: { borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 4 },
+  actionBtn: { flex: 1, paddingHorizontal: 10 },
+  // كل الحالات و"بلا تحديد" في سطر واحد؛ الخط يصغر قليلاً إن ضاقت الشاشة.
+  countsRow: { flexDirection: "row", gap: 4 },
+  countPill: { flexGrow: 1, flexShrink: 1, minWidth: 0, alignItems: "center", borderRadius: radius.pill, paddingHorizontal: 6, paddingVertical: 4 },
   footer: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 }));

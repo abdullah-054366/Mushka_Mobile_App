@@ -17,13 +17,35 @@ const PERIODS = [
 
 // أوسمة للثلاثة الأوائل؛ الرابع والخامس رقم عادي حتى لا يفقد الوسام معناه.
 // ألوان معدنية ثابتة لا تتبع الوضع الليلي: الذهب ذهب في الحالتين.
+// شكل الوسام: دائرة بحلقة أغمق وشريط معلّق تحتها، والرقم بالأرقام العربية.
 const MEDALS = [
-  { name: "ذهبي", bg: "#FCD34D", border: "#B45309", text: "#78350F" },
-  { name: "فضي", bg: "#E2E8F0", border: "#94A3B8", text: "#334155" },
-  { name: "برونزي", bg: "#FDBA74", border: "#C2410C", text: "#7C2D12" },
+  { name: "ذهبي", bg: "#FDE68A", border: "#FACC15", ribbon: "#EAB308", text: "#B45309", digit: "١" },
+  { name: "فضي", bg: "#DCE7F2", border: "#B9CCDF", ribbon: "#A9BFD4", text: "#7D96AF", digit: "٢" },
+  { name: "برونزي", bg: "#F8C99A", border: "#E3A266", ribbon: "#D38C4E", text: "#B45F1C", digit: "٣" },
 ];
 
+function Medal({ medal, label }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View accessibilityLabel={label} style={styles.medal}>
+      <View style={[styles.ribbon, { backgroundColor: medal.ribbon }]}>
+        {/* شق على شكل V أسفل الشريط بلون البطاقة */}
+        <View style={[styles.notch, { borderBottomColor: colors.surface }]} />
+      </View>
+      <View style={[styles.medalCircle, { backgroundColor: medal.bg, borderColor: medal.border }]}>
+        <AppText style={{ fontFamily: fonts.extrabold, fontSize: 12, lineHeight: 16, includeFontPadding: false }} color={medal.text}>
+          {medal.digit}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
 const ORDINALS = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس"];
+
+// أرقام المراكز كلها بالأرقام العربية (١٢٣…) لتتسق مع الأوسمة.
+const toArabicDigits = (n) => String(n).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 
 function Row({ entry, last }) {
   const colors = useColors();
@@ -33,19 +55,15 @@ function Row({ entry, last }) {
 
   return (
     <View style={[styles.row, last && { borderBottomWidth: 0 }]}>
-      <View
-        accessibilityLabel={medal ? `المركز ${place}، وسام ${medal.name}` : `المركز ${place}`}
-        style={[
-          styles.rank,
-          medal
-            ? { backgroundColor: medal.bg, borderWidth: 2, borderColor: medal.border }
-            : { backgroundColor: colors.surfaceAlt },
-        ]}
-      >
-        <AppText style={{ fontFamily: fonts.bold, fontSize: 13 }} color={medal ? medal.text : colors.slate400}>
-          {entry.rank}
-        </AppText>
-      </View>
+      {medal ? (
+        <Medal medal={medal} label={`المركز ${place}، وسام ${medal.name}`} />
+      ) : (
+        <View accessibilityLabel={`المركز ${place}`} style={[styles.rank, { backgroundColor: colors.surfaceAlt }]}>
+          <AppText style={{ fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, includeFontPadding: false }} color={colors.slate400}>
+            {toArabicDigits(entry.rank)}
+          </AppText>
+        </View>
+      )}
 
       <View style={{ flex: 1, minWidth: 0 }}>
         <AppText style={{ fontFamily: fonts.bold, fontSize: 14 }} numberOfLines={1}>{entry.name}</AppText>
@@ -127,11 +145,43 @@ const useStyles = makeStyles((colors) => ({
     borderBottomColor: colors.border,
   },
   rank: {
-    width: 34,
-    height: 34,
+    width: 26,
+    height: 26,
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
+  },
+  medal: {
+    width: 26,
+    height: 33,
+    alignItems: "center",
+  },
+  medalCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ribbon: {
+    position: "absolute",
+    top: 18,
+    width: 14,
+    height: 15,
+    overflow: "hidden",
+  },
+  notch: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    width: 0,
+    height: 0,
+    borderLeftWidth: 7,
+    borderRightWidth: 7,
+    borderBottomWidth: 4,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
   },
   score: {
     paddingHorizontal: spacing.sm + 2,

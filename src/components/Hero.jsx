@@ -4,10 +4,10 @@ import { radius, spacing } from "@/theme";
 
 // مطابق لترويسة لوحة المعلومات في الويب:
 // rounded-3xl bg-gradient-to-l from-emerald-900 via-emerald-800 to-teal-700 p-6 text-white
-export default function Hero({ children, style, rounded = true }) {
+export default function Hero({ children, style, contentStyle, rounded = true }) {
   return (
     <Gradient preset="hero" style={[styles.hero, rounded && styles.rounded, style]}>
-      <View style={styles.content}>{children}</View>
+      <View style={[styles.content, contentStyle]}>{children}</View>
     </Gradient>
   );
 }

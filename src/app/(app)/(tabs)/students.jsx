@@ -6,14 +6,19 @@ import { getStudents } from "@/api/students";
 import AppText from "@/components/AppText";
 import Avatar from "@/components/Avatar";
 import Badge from "@/components/Badge";
+import Button from "@/components/Button";
 import Chips from "@/components/Chips";
 import Icon from "@/components/Icon";
 import SearchBar from "@/components/SearchBar";
 import CardRow from "@/components/CardRow";
 import StatCard from "@/components/StatCard";
 import { EmptyState, ErrorState, LoadingView } from "@/components/StateViews";
+import AddStudentDialog from "@/components/students/AddStudentDialog";
+import ResetPasswordDialog from "@/components/users/ResetPasswordDialog";
+import { useAuth } from "@/auth/AuthContext";
 import { useApi } from "@/hooks/useApi";
 import { makeStyles, useColors } from "@/lib/appearance";
+import { CENTER_ONLY, hasRole } from "@/lib/roles";
 import { elevation, radius, spacing } from "@/theme";
 
 const fullName = (s) => [s.firstName, s.lastName].filter(Boolean).join(" ") || s.name || "بدون اسم";
@@ -32,11 +37,20 @@ export default function StudentsScreen() {
   const [filter, setFilter] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
 
+  const { user } = useAuth();
+  const [resetTarget, setResetTarget] = useState(null);
+  const [adding, setAdding] = useState(false);
+  // المعلّم ومسؤول المركز ينشئان حساب الطالب؛ الخادم يفرض نطاق الحلقة نفسه.
+  const canAdd = hasRole(user?.role, CENTER_ONLY);
+  // إعادة التعيين لمسؤول المركز وحده؛ الخادم يفرض النطاق نفسه.
+  const canReset = user?.role === "CenterAdmin";
+
   const { data, error, loading, reload } = useApi(
     async () => {
       const list = await getStudents();
       return (Array.isArray(list) ? list : list?.data ?? []).map((s) => ({
         id: s.studentId ?? s.id,
+        userId: s.userId,
         name: fullName(s),
         email: s.email,
         active: Boolean(s.isActive ?? s.active),
@@ -67,11 +81,14 @@ export default function StudentsScreen() {
 
   const header = (
     <View style={{ gap: spacing.lg, marginBottom: spacing.md }}>
-      <View>
-        <AppText variant="title">الطلاب المسجلون</AppText>
-        <AppText variant="caption" color={colors.textMuted}>
-          الطلاب في نطاق صلاحية حسابك.
-        </AppText>
+      <View style={styles.headerRow}>
+        <View style={{ flex: 1 }}>
+          <AppText variant="title">الطلاب المسجلون</AppText>
+          <AppText variant="caption" color={colors.textMuted}>
+            الطلاب في نطاق صلاحية حسابك.
+          </AppText>
+        </View>
+        {canAdd ? <Button title="طالب" icon="plus" size="sm" onPress={() => setAdding(true)} /> : null}
       </View>
       <CardRow itemWidth={245}>
         <StatCard label="إجمالي الطلاب" value={students.length} icon="student" tone="green" />
@@ -118,16 +135,35 @@ export default function StudentsScreen() {
                 </AppText>
               </View>
               <Badge label={item.active ? "نشط" : "موقوف"} tone={item.active ? "green" : "slate"} />
+              {canReset && item.userId ? (
+                <Pressable
+                  onPress={() => setResetTarget({ userId: item.userId, name: item.name })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`إعادة تعيين كلمة مرور ${item.name}`}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.iconBtn, pressed && { backgroundColor: colors.surfaceAlt }]}
+                >
+                  <Icon name="key" size={17} color={colors.textMuted} />
+                </Pressable>
+              ) : null}
               <Icon name="chevronForward" size={14} color={colors.textFaint} />
             </Pressable>
           )}
         />
       )}
+
+      {adding ? <AddStudentDialog onClose={() => setAdding(false)} onCreated={reload} /> : null}
+
+      {resetTarget ? (
+        <ResetPasswordDialog target={resetTarget} onClose={() => setResetTarget(null)} />
+      ) : null}
     </SafeAreaView>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
+  headerRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
+  iconBtn: { padding: 6, borderRadius: 10 },
   safe: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.lg, paddingBottom: 32 },
   row: {
