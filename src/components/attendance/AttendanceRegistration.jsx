@@ -241,34 +241,36 @@ export default function AttendanceRegistration() {
           </View>
         }
       >
-        <SelectField
-          value={halaqaId}
-          options={halaqaOptions}
-          onChange={changeHalaqa}
-          title="اختر الحلقة"
-          disabled={loadingOptions || !halaqas.length}
-          placeholder={loadingOptions ? "جارٍ تحميل الحلقات…" : halaqas.length ? "اختر الحلقة" : "لا توجد حلقات"}
-          renderTrigger={({ selected, placeholder, open, disabled }) => (
-            <Pressable
-              onPress={open}
-              disabled={disabled}
-              accessibilityRole="button"
-              accessibilityLabel={selected ? `الحلقة: ${selected.label}` : placeholder}
-              style={({ pressed }) => [styles.halaqa, pressed && { backgroundColor: colors.emerald50 }]}
-            >
-              <Icon name="groups" size={19} color={colors.primaryText} />
-              <AppText variant="subheading" color={selected ? colors.text : colors.textFaint} numberOfLines={1} style={{ flex: 1 }}>
-                {selected?.label ?? placeholder}
-                {selected && students.length ? (
-                  <AppText variant="caption" color={colors.textFaint}>
-                    {"  "}· {students.length} طالباً
-                  </AppText>
-                ) : null}
-              </AppText>
-              <Icon name="chevronForward" size={17} color={colors.textFaint} />
-            </Pressable>
-          )}
-        />
+        {halaqas.length > 1 ? (
+          <SelectField
+            value={halaqaId}
+            options={halaqaOptions}
+            onChange={changeHalaqa}
+            title="اختر الحلقة"
+            disabled={loadingOptions}
+            placeholder="اختر الحلقة"
+            renderTrigger={({ selected, placeholder, open, disabled }) => (
+              <Pressable
+                onPress={open}
+                disabled={disabled}
+                accessibilityRole="button"
+                accessibilityLabel={selected ? `الحلقة: ${selected.label}` : placeholder}
+                style={({ pressed }) => [styles.halaqa, pressed && { backgroundColor: colors.emerald50 }]}
+              >
+                <Icon name="groups" size={19} color={colors.primaryText} />
+                <AppText variant="subheading" color={selected ? colors.text : colors.textFaint} numberOfLines={1} style={{ flex: 1 }}>
+                  {selected?.label ?? placeholder}
+                  {selected && students.length ? (
+                    <AppText variant="caption" color={colors.textFaint}>
+                      {"  "}· {students.length} طالباً
+                    </AppText>
+                  ) : null}
+                </AppText>
+                <Icon name="chevronForward" size={17} color={colors.textFaint} />
+              </Pressable>
+            )}
+          />
+        ) : null}
 
         {isOffDay ? (
           <View style={{ gap: spacing.sm }}>

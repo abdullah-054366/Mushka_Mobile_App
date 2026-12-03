@@ -9,6 +9,7 @@ import Button from "@/components/Button";
 import Card from "@/components/Card";
 import CardRow from "@/components/CardRow";
 import Chips from "@/components/Chips";
+import ProgressRing from "@/components/ProgressRing";
 import Hero from "@/components/Hero";
 import ProgressBar from "@/components/ProgressBar";
 import Screen from "@/components/Screen";
@@ -74,11 +75,16 @@ function planState({ plan, view }) {
   return { plan, totals: t, todayRow, next, missed, closed, late, key, needsFollowUp: closed || late };
 }
 
-function StatCell({ label, value }) {
+// ثابت لا من colors: الترويسة داكنة في الوضعين، وdarkPalette لا يُعرّف amber100.
+const TILE_ACCENT = "#FEF3C7";
+
+/** رقم ثانوي في مربّع شبه شفاف؛ accent للرقم الذي يستدعي عملاً. */
+function StatTile({ label, value, accent = false }) {
   const colors = useColors();
+  const styles = useStyles();
   return (
-    <View style={{ flex: 1, alignItems: "center", gap: 1 }}>
-      <AppText variant="subheading" color={colors.onPrimary}>
+    <View style={styles.statTile}>
+      <AppText variant="subheading" color={accent ? TILE_ACCENT : colors.onPrimary}>
         {value}
       </AppText>
       <AppText variant="micro" color={colors.emerald100} numberOfLines={1}>
@@ -295,7 +301,8 @@ export default function PlansScreen() {
     const average = items.length
       ? Math.round(items.reduce((sum, item) => sum + item.totals.progress, 0) / items.length)
       : 0;
-    return { plans: items.length, students: students.size, dueToday, average };
+    const followUp = items.filter((item) => item.needsFollowUp).length;
+    return { plans: items.length, students: students.size, dueToday, average, followUp };
   }, [items]);
 
   const open = (item) => router.push(`/plans/${item.plan.memorizationPlanId}`);
@@ -303,26 +310,29 @@ export default function PlansScreen() {
   return (
     <Screen onRefresh={reload}>
       <Hero>
-        <View style={styles.heroTop}>
-          <View style={{ flex: 1 }}>
-            <AppText variant="title" color={colors.onPrimary}>
-              خطط الحفظ والمراجعة
-            </AppText>
-            <AppText variant="caption" color={colors.emerald100} style={{ marginTop: 2 }}>
-              {summary.plans} خطة لـ {summary.students} {summary.students === 1 ? "طالب" : "طالباً"}
-            </AppText>
-          </View>
-          {isStaff ? (
-            <Button title="خطة" icon="plus" tone="glass" size="sm" onPress={() => router.push("/plans/new")} />
-          ) : null}
-        </View>
+        <View style={styles.heroRow}>
+          <ProgressRing percent={summary.average} />
 
-        <View style={styles.heroStats}>
-          <StatCell label="تحتاج متابعة" value={items.filter((item) => item.needsFollowUp).length} />
-          <View style={styles.heroDivider} />
-          <StatCell label="مطلوب اليوم" value={summary.dueToday} />
-          <View style={styles.heroDivider} />
-          <StatCell label="متوسّط الإنجاز" value={`${summary.average}٪`} />
+          <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
+            <View style={styles.heroTop}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="heading" color={colors.onPrimary} numberOfLines={2}>
+                  خطط الحفظ والمراجعة
+                </AppText>
+                <AppText variant="micro" color={colors.emerald100} style={{ marginTop: 2 }}>
+                  {summary.plans} خطة لـ {summary.students} {summary.students === 1 ? "طالب" : "طالباً"}
+                </AppText>
+              </View>
+              {isStaff ? (
+                <Button title="خطة" icon="plus" tone="glass" size="sm" onPress={() => router.push("/plans/new")} />
+              ) : null}
+            </View>
+
+            <View style={styles.heroTiles}>
+              <StatTile label="مطلوب اليوم" value={summary.dueToday} />
+              <StatTile label="تحتاج متابعة" value={summary.followUp} accent={summary.followUp > 0} />
+            </View>
+          </View>
         </View>
       </Hero>
 
@@ -380,17 +390,18 @@ export default function PlansScreen() {
 }
 
 const useStyles = makeStyles((colors) => ({
+  heroRow: { flexDirection: "row", alignItems: "center", gap: 18 },
   heroTop: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
-  heroStats: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: spacing.md,
-    paddingVertical: 10,
+  heroTiles: { flexDirection: "row", gap: spacing.sm },
+  statTile: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
     borderRadius: radius.lg,
     backgroundColor: "rgba(255,255,255,0.14)",
+    paddingVertical: 8,
+    paddingHorizontal: 10,
   },
-  heroDivider: { width: 1, height: 26, backgroundColor: "rgba(255,255,255,0.28)" },
-
   sectionLabel: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   countPill: {
     minWidth: 22,

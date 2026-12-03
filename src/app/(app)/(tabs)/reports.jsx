@@ -39,7 +39,7 @@ export default function ReportsScreen() {
   const styles = useStyles();
 
   const isCenterAdmin = user?.role === "CenterAdmin";
-  const [scope, setScope] = useState(isCenterAdmin ? CENTER_SCOPE : "");
+  const [pickedScope, setPickedScope] = useState(isCenterAdmin ? CENTER_SCOPE : "");
   const [period, setPeriod] = useState("month");
   const [anchor, setAnchor] = useState(() => toKey(new Date()));
   const [report, setReport] = useState(null);
@@ -53,8 +53,6 @@ export default function ReportsScreen() {
 
   const range = useMemo(() => periodRange(period, anchor, calendar), [period, anchor, calendar]);
   const label = useMemo(() => periodLabel(period, range, calendar), [period, range, calendar]);
-  const isCenter = scope === CENTER_SCOPE;
-
   const options = useMemo(() => {
     const list = asList(groups)
       .filter((item) => item.isActive !== false)
@@ -63,6 +61,11 @@ export default function ReportsScreen() {
       ? [{ value: CENTER_SCOPE, label: "المركز كاملاً (كل الحلقات)" }, ...list]
       : list;
   }, [groups, isCenterAdmin]);
+
+  // معلّم بحلقة واحدة لا يملك ما يختار، فالقائمة تُخفى ويُختار نطاقه وحده.
+  const onlyScope = options.length === 1 ? options[0] : null;
+  const scope = pickedScope || onlyScope?.value || "";
+  const isCenter = scope === CENTER_SCOPE;
 
   // التقرير لا يُجلب تلقائياً: كل جلب يُسجَّل في التدقيق، فلا نملأ السجل
   // بتقارير لم يطلبها أحد.
@@ -131,14 +134,16 @@ export default function ReportsScreen() {
     <Screen>
       <Card title="تصدير التقارير" hint="حضور وتسميع لحلقة أو للمركز كاملاً.">
         <View style={{ gap: spacing.md }}>
-          <SelectField
-            label="النطاق"
-            value={scope}
-            options={options}
-            onChange={(value) => { setScope(value); setReport(null); }}
-            title="اختر النطاق"
-            placeholder="اختر النطاق"
-          />
+          {onlyScope ? null : (
+            <SelectField
+              label="النطاق"
+              value={scope}
+              options={options}
+              onChange={(value) => { setPickedScope(value); setReport(null); }}
+              title="اختر النطاق"
+              placeholder="اختر النطاق"
+            />
+          )}
 
           <View>
             <AppText style={{ fontFamily: fonts.bold, fontSize: 14, marginBottom: spacing.sm }}>الفترة</AppText>

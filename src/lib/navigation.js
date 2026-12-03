@@ -6,7 +6,7 @@ export const NAV_ITEMS = [
   { name: "student", href: "/student", label: "ملفي وجدول الحفظ", short: "ملفي", icon: "book", roles: ["Student"] },
   { name: "centers", href: "/centers", label: "المراكز", icon: "center", roles: ADMINS },
   { name: "users", href: "/users", label: "المستخدمون", icon: "shield", roles: ADMINS },
-  { name: "groups", href: "/groups", label: "الحلقات", icon: "groups", roles: CENTER_ONLY },
+  { name: "groups", href: "/groups", label: "الحلقات", icon: "groups", roles: ["CenterAdmin"] },
   { name: "teachers", href: "/teachers", label: "المدرسون", icon: "person", roles: ["CenterAdmin"] },
   { name: "students", href: "/students", label: "الطلاب", icon: "student", roles: CENTER_ONLY },
   { name: "memorization", href: "/memorization", label: "تسجيل الحفظ", short: "الحفظ", icon: "memorize", roles: ["Teacher"] },
@@ -24,7 +24,7 @@ export const IMPLEMENTED = new Set(NAV_ITEMS.map((item) => item.name));
 // ما يظهر مباشرة في الشريط السفلي لكل دور؛ الباقي في «المزيد» (مطابق للويب).
 const MOBILE_PRIMARY = {
   Student: ["index", "student", "plans", "attendance"],
-  Teacher: ["index", "memorization", "attendance", "plans"],
+  Teacher: ["index", "attendance", "memorization", "plans"],
   CenterAdmin: ["index", "groups", "teachers", "students"],
   Admin: ["index", "centers", "users", "audit"],
   PlatformAdmin: ["index", "centers", "users", "audit"],

@@ -18,6 +18,13 @@ export default function TabsLayout() {
   const { primary, more } = getMobileNav(role);
   const primaryNames = new Set(primary.map((item) => item.name));
 
+  // ترتيب الشريط = ترتيب التصريح هنا، لا ترتيب NAV_ITEMS. فنُصرّح الأزرار
+  // الظاهرة أولاً بترتيب MOBILE_PRIMARY، ثم المخفيّة بعدها (لا مكان لها فيه).
+  const ordered = [
+    ...primary,
+    ...NAV_ITEMS.filter((item) => IMPLEMENTED.has(item.name) && !primaryNames.has(item.name)),
+  ];
+
   const tabIcon = (name) =>
     function TabIcon({ color, focused }) {
       return <Icon name={name} size={focused ? 24 : 22} color={color} />;
@@ -39,7 +46,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
-      {NAV_ITEMS.filter((item) => IMPLEMENTED.has(item.name)).map((item) => {
+      {ordered.map((item) => {
         const allowed = !item.roles || item.roles.includes(role);
         const screen = (
           <Tabs.Screen

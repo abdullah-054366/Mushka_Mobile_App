@@ -90,6 +90,8 @@ export default function MemorizationScreen() {
   const [usage, setUsage] = useState(null);
   const [usageTick, setUsageTick] = useState(0);
   const [dayRecords, setDayRecords] = useState([]);
+  // حضور اليوم المختار: حاضر أو متأخر وحده يسمح بالتسميع.
+  const [presentIds, setPresentIds] = useState(() => new Set());
   const [absentIds, setAbsentIds] = useState(() => new Set());
   const [viewing, setViewing] = useState(null);
   // معرّف جلسة واحد لكل محاولة حفظ: يمنع تكرار الجلسة عند إعادة المحاولة.
@@ -113,8 +115,8 @@ export default function MemorizationScreen() {
     loadStudents();
   }, []);
 
-  // الغائبون والمستأذنون في هذا اليوم: الخادم يرفض التسميع لهم، فنمنعه هنا
-  // بسبب ظاهر بدل أن يصطدم المعلّم برسالة بعد ملء النموذج كاملاً.
+  // الخادم يشترط حضوراً مسجَّلاً (حاضر أو متأخر) قبل الحفظ والمراجعة، فنُظهر
+  // السبب هنا بدل أن يصطدم المعلّم برسالة بعد ملء النموذج كاملاً.
   useEffect(() => {
     if (!date) return undefined;
     let alive = true;
@@ -122,11 +124,19 @@ export default function MemorizationScreen() {
       .then((data) => {
         if (!alive) return;
         const rows = Array.isArray(data) ? data : [];
+        setPresentIds(new Set(
+          rows.filter((row) => row.status === 1 || row.status === 3).map((row) => row.studentId),
+        ));
         setAbsentIds(new Set(
           rows.filter((row) => row.status === 2 || row.status === 4).map((row) => row.studentId),
         ));
       })
-      .catch(() => alive && setAbsentIds(new Set()));
+      .catch(() => {
+        if (!alive) return;
+        // تعذّر جلب الحضور: لا نمنع المعلّم بناءً على جهلنا، والخادم يحكم.
+        setPresentIds(new Set());
+        setAbsentIds(new Set());
+      });
     return () => {
       alive = false;
     };
@@ -194,14 +204,22 @@ export default function MemorizationScreen() {
   const recordedStudents = useMemo(() => recordedOn(dayRecords), [dayRecords]);
 
 
+  // غياب غير مسجَّل يمنع أيضاً: التسميع يستلزم حضوراً مُثبَتاً لا مجرّد عدم غياب.
   const studentOptions = useMemo(
-    () => students.map((s) => ({
-      value: String(s.id),
-      label: s.name,
-      description: absentIds.has(s.id) ? "غائب اليوم — لا يمكن التسميع" : s.group,
-      disabled: absentIds.has(s.id),
-    })),
-    [students, absentIds],
+    () => students.map((s) => {
+      const reason = absentIds.has(s.id)
+        ? "غائب أو مستأذن اليوم — لا يمكن التسميع"
+        : presentIds.has(s.id)
+          ? null
+          : "لم يُسجَّل حضوره اليوم — سجّل الحضور أولاً";
+      return {
+        value: String(s.id),
+        label: s.name,
+        description: reason ?? s.group,
+        disabled: Boolean(reason),
+      };
+    }),
+    [students, absentIds, presentIds],
   );
 
   function onFromSurah(v) {
@@ -260,6 +278,13 @@ export default function MemorizationScreen() {
     toast.error("");
     toast.success("");
     if (!studentId) return toast.error("اختر الطالب.");
+    // قد يُختار الطالب ثم يُغيّر التاريخ، فيبقى الاختيار وقد صار ممنوعاً.
+    if (absentIds.has(Number(studentId))) {
+      return toast.error("الطالب غائب أو مستأذن في هذا اليوم. صحّح الحضور أولاً إن كان حاضراً.");
+    }
+    if (!presentIds.has(Number(studentId))) {
+      return toast.error("لم يُسجَّل حضور الطالب في هذا اليوم. سجّل الحضور أولاً.");
+    }
     if (limitReached && !editing) {
       return toast.error(
         recordType === "حفظ"
