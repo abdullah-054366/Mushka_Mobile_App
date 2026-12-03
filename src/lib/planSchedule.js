@@ -103,6 +103,19 @@ export function buildPlanView({ plan, rawRecords, calculator, today, monthKey })
   const rangeStart = spanOfId(calculator, firstId).start;
   const rangeLines = spanOfId(calculator, lastId).end - rangeStart;
   const totalLines = rangeLines * rounds;
+  const rangeEnd = rangeStart + rangeLines;
+
+  // محور التقدّم داخليّ: 0 = أوّل ما يُطلب من الطالب، أيّاً كان موضعه في المصحف.
+  // حلقات جزء عمّ تبدأ من الناس صعوداً، فالنطاق يبقى بترتيب المصحف ويُعكس
+  // الإحداثي عند الحدّين وحدهما — مسارٌ واحد للمحرّك لا اثنان.
+  const descending = plan.isDescending === true;
+  // مدى التقدّم [lo, hi] إلى موضعين مطلقين على محور المصحف.
+  const toMushaf = (lo, hi) => (descending ? [rangeEnd - hi, rangeEnd - lo] : [rangeStart + lo, rangeStart + hi]);
+  // تقدّم الجلسة: تصاعدياً آخر آية سمّعها، وتنازلياً أوّلها لأنّه يصعد إلى أعلى.
+  const progressOf = (record) =>
+    descending
+      ? rangeEnd - calculator.getAyahSpan(record.fromSurah, record.fromAyah).start
+      : calculator.getAyahSpan(record.toSurah, record.toAyah).end - rangeStart;
 
   // خطة محدّدة المدّة (شهريّة): المقدار مخرَج لا مدخل — النطاق موزّعاً على جلسات
   // المدّة، ولو جاء كسراً من صفحة. وبلا endDate تبقى الخطة مفتوحة النهاية
@@ -123,8 +136,7 @@ export function buildPlanView({ plan, rawRecords, calculator, today, monthKey })
     .map((record) => {
       try {
         const lines = calculator.linesBetween(record.fromSurah, record.fromAyah, record.toSurah, record.toAyah);
-        const endPos = calculator.getAyahSpan(record.toSurah, record.toAyah).end;
-        return { ...record, lines, endPos };
+        return { ...record, lines, progress: progressOf(record) };
       } catch {
         return null; // سجل غير صالح لا يوقف الجدول
       }
@@ -135,7 +147,7 @@ export function buildPlanView({ plan, rawRecords, calculator, today, monthKey })
   const doneLines = sessions.reduce((sum, s) => sum + s.lines, 0);
   // الحفظ: الموضع = آخر آية سمّعها؛ المراجعة: مجموع ما راجعه (دورات متتابعة).
   const position = wantedType === "memorization"
-    ? Math.max(0, ...sessions.map((s) => s.endPos - rangeStart))
+    ? Math.max(0, ...sessions.map((s) => s.progress))
     : doneLines;
   const completed = position >= totalLines - EPS;
 
@@ -197,9 +209,13 @@ export function buildPlanView({ plan, rawRecords, calculator, today, monthKey })
     const roundBase = Math.floor(cursor / rangeLines + EPS) * rangeLines;
     end = Math.min(end, roundBase + rangeLines); // لا تعبر الجلسة حدود دورة المراجعة
 
-    const startId = ayahContaining(calculator, rangeStart + (cursor - roundBase), firstId, lastId);
-    const endId = ayahEndingAt(calculator, rangeStart + (end - roundBase), startId, lastId);
-    const snappedEnd = spanOfId(calculator, endId).end - rangeStart + roundBase;
+    const [absFrom, absTo] = toMushaf(cursor - roundBase, end - roundBase);
+    const startId = ayahContaining(calculator, absFrom, firstId, lastId);
+    const endId = ayahEndingAt(calculator, absTo, startId, lastId);
+    // الحدّ المتقدّم هو الذي يُجبر إلى حدود الآية: نهاية المقدار تصاعدياً، وبدايته تنازلياً.
+    const snappedEnd =
+      (descending ? rangeEnd - spanOfId(calculator, startId).start : spanOfId(calculator, endId).end - rangeStart) +
+      roundBase;
     const [fs, fa] = findSurahAyahByAyahId(startId);
     const [ts, ta] = findSurahAyahByAyahId(endId);
     const lines = calculator.linesBetween(fs, fa, ts, ta);

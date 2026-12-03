@@ -49,7 +49,7 @@ const AMOUNT_MODES = [
 ];
 
 const surahOptions = (minId = 1) =>
-  SURAHS.map((s) => ({ value: String(s.id), label: `${s.id}. ${plainSurahName(s.id)}`, disabled: s.id < minId }));
+  SURAHS.map((s) => ({ value: String(s.id), label: `${s.id}. ${plainSurahName(s.id)}`, disabled: s.id < minId })).reverse();
 
 /** عدد الأشهر بين بداية ونهاية بالضمّ، مقصوراً على ما تعرضه الخيارات. */
 const monthSpan = (start, end) => {
@@ -70,6 +70,8 @@ export default function NewPlanScreen() {
   const [studentId, setStudentId] = useState("");
   const [fromSurah, setFromSurah] = useState("78");
   const [toSurah, setToSurah] = useState("114");
+  // أغلب الحلقات تبدأ من الناس صعوداً، فهو افتراض الخطة الجديدة؛ والقائمة تُقرأ كما خُزّنت.
+  const [descending, setDescending] = useState(true);
   const [pagesPerSession, setPagesPerSession] = useState("1");
   const [targetRounds, setTargetRounds] = useState("4");
   const [startDate, setStartDate] = useState(today);
@@ -109,6 +111,7 @@ export default function NewPlanScreen() {
     setMode(end ? "monthly" : "open");
     setMonths(end ? String(monthSpan(start, end)) : "1");
     setAmountMode(existing.deriveAmount ? "derived" : "fixed");
+    setDescending(Boolean(existing.isDescending));
   }, [existing, prefilled]);
 
   // آخر يوم في المدّة: نهاية الشهر الذي تبدأ فيه، أو الشهر الذي بعده.
@@ -231,6 +234,7 @@ export default function NewPlanScreen() {
       startDate,
       endDate: isMonthly ? endDate : null,
       deriveAmount: isDerived,
+      isDescending: descending,
       daysOfWeek: days,
     };
 
@@ -299,6 +303,19 @@ export default function NewPlanScreen() {
                 searchable
               />
             </View>
+            <Chips
+              options={[
+                { value: "desc", label: `يبدأ من ${plainSurahName(Number(toSurah) || 114)}` },
+                { value: "asc", label: `يبدأ من ${plainSurahName(Number(fromSurah) || 1)}` },
+              ]}
+              value={descending ? "desc" : "asc"}
+              onChange={(v) => setDescending(v === "desc")}
+              columns={2}
+              size="sm"
+            />
+            <AppText variant="caption" color={colors.textMuted}>
+              النطاق يبقى بترتيب المصحف؛ الاتجاه يحدّد من أين يبدأ الطالب وكيف تُحسب نسبة إنجازه.
+            </AppText>
           </View>
         </Card>
 

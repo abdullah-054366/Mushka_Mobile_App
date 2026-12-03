@@ -41,13 +41,31 @@ const newSessionId = () =>
     return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
   });
 
-const surahOptions = (minId = 1) =>
-  SURAHS.map((s) => ({ value: String(s.id), label: `${s.id}. ${s.name}`, description: `${s.ayahs} آية`, disabled: s.id < minId }));
+// أغلب الحلقات تحفظ من الناس صعوداً، فالقائمة تبدأ من آخر المصحف افتراضاً.
+// الترتيب عرضٌ لا دلالة: الطرفان يُرتّبان قبل كل حساب وقبل الحفظ.
+const SURAH_ORDERS = [
+  { value: "desc", label: "من الناس" },
+  { value: "asc", label: "من الفاتحة" },
+];
 
-const ayahOptions = (surahId, minAyah = 1) => {
+const surahOptions = (order) => {
+  const list = SURAHS.map((s) => ({ value: String(s.id), label: `${s.id}. ${s.name}`, description: `${s.ayahs} آية` }));
+  return order === "asc" ? list : list.reverse();
+};
+
+const ayahOptions = (surahId) => {
   const s = SURAHS[Number(surahId) - 1];
   if (!s) return [];
-  return Array.from({ length: s.ayahs }, (_, i) => ({ value: String(i + 1), label: String(i + 1), disabled: i + 1 < minAyah }));
+  return Array.from({ length: s.ayahs }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
+};
+
+// طرفا القراءة كما أدخلهما المعلّم → مرتّبين بترتيب المصحف.
+// فمن قال «من الناس إلى الفلق» قصد المدى نفسه الذي يقصده من قال العكس.
+const orderRange = (fromSurah, fromAyah, toSurah, toAyah) => {
+  const a = { surah: Number(fromSurah), ayah: Number(fromAyah) };
+  const b = { surah: Number(toSurah), ayah: Number(toAyah) };
+  const flip = b.surah < a.surah || (b.surah === a.surah && b.ayah < a.ayah);
+  return flip ? { start: b, end: a } : { start: a, end: b };
 };
 
 export default function MemorizationScreen() {
@@ -60,6 +78,7 @@ export default function MemorizationScreen() {
   const [studentId, setStudentId] = useState("");
   const [recordType, setRecordType] = useState("حفظ");
   const [date, setDate] = useState(today);
+  const [surahOrder, setSurahOrder] = useState("desc");
   const [fromSurah, setFromSurah] = useState("");
   const [fromAyah, setFromAyah] = useState("");
   const [toSurah, setToSurah] = useState("");
@@ -165,10 +184,11 @@ export default function MemorizationScreen() {
     return { sessionId, rows: rows.filter((row) => row.sessionId === sessionId) };
   }, [dayRecords, studentId, recordType]);
 
-  const sameSurah = fromSurah !== "" && fromSurah === toSurah;
-  const reading = getReading(fromSurah, fromAyah, toSurah, toAyah);
-  const rangeComplete = fromSurah && fromAyah && toSurah && toAyah;
-  const backwards = rangeComplete && !reading;
+  const rangeComplete = Boolean(fromSurah && fromAyah && toSurah && toAyah);
+  const ordered = rangeComplete ? orderRange(fromSurah, fromAyah, toSurah, toAyah) : null;
+  const reading = ordered
+    ? getReading(ordered.start.surah, ordered.start.ayah, ordered.end.surah, ordered.end.ayah)
+    : null;
   const fromMeta = SURAHS[Number(fromSurah) - 1];
 
   const recordedStudents = useMemo(() => recordedOn(dayRecords), [dayRecords]);
@@ -187,15 +207,10 @@ export default function MemorizationScreen() {
   function onFromSurah(v) {
     setFromSurah(v);
     setFromAyah("1");
-    if (!toSurah || Number(toSurah) < Number(v)) {
+    if (!toSurah) {
       setToSurah(v);
       setToAyah("");
     }
-  }
-
-  function onFromAyah(v) {
-    setFromAyah(v);
-    if (sameSurah && toAyah && Number(toAyah) < Number(v)) setToAyah("");
   }
 
   function fillWholeSurah() {
@@ -253,21 +268,21 @@ export default function MemorizationScreen() {
       );
     }
     if (!rangeComplete) return toast.error("حدد بداية القراءة ونهايتها (السورة والآية).");
-    if (!reading) return toast.error("نهاية القراءة قبل بدايتها. تحقق من السورة والآيات.");
+    if (!reading) return toast.error("مدى القراءة غير صالح. تحقق من السورة والآيات.");
     const student = students.find((s) => s.id === Number(studentId));
     if (!student) return toast.error("الطالب المحدد غير موجود ضمن طلاب حلقاتك النشطة.");
 
     // سجل لكل سورة: الأولى من الآية المختارة، والأخيرة حتى الآية المختارة، وما بينهما كاملة.
-    const firstId = Number(fromSurah);
-    const lastId = Number(toSurah);
+    const firstId = ordered.start.surah;
+    const lastId = ordered.end.surah;
     if (!sessionIdRef.current) sessionIdRef.current = newSessionId();
     const sessionId = sessionIdRef.current;
     const records = SURAHS.filter((s) => s.id >= firstId && s.id <= lastId).map((s) => ({
       studentId: student.id,
       type: RECORD_TYPE[recordType],
       surahNumber: s.id,
-      fromAyah: s.id === firstId ? Number(fromAyah) : 1,
-      toAyah: s.id === lastId ? Number(toAyah) : s.ayahs,
+      fromAyah: s.id === firstId ? ordered.start.ayah : 1,
+      toAyah: s.id === lastId ? ordered.end.ayah : s.ayahs,
       recordDate: date,
       sessionId,
       notes: [`التقييم: ${grade}`, notes.trim()].filter(Boolean).join(" — ") || null,
@@ -359,8 +374,8 @@ export default function MemorizationScreen() {
       <Card style={styles.rangeCard}>
         <View style={{ gap: spacing.md }}>
           <View style={styles.row}>
-          <SelectField style={styles.wide} label="من سورة" title="سورة البداية" value={fromSurah} options={surahOptions()} onChange={onFromSurah} searchable placeholder="السورة" />
-          <SelectField style={styles.narrow} label="الآية" value={fromAyah} options={ayahOptions(fromSurah)} onChange={onFromAyah} disabled={!fromSurah} placeholder="—" />
+          <SelectField style={styles.wide} label="من سورة" title="سورة البداية" value={fromSurah} options={surahOptions(surahOrder)} onChange={onFromSurah} searchable placeholder="السورة" />
+          <SelectField style={styles.narrow} label="الآية" value={fromAyah} options={ayahOptions(fromSurah)} onChange={setFromAyah} disabled={!fromSurah} placeholder="—" />
         </View>
         <View style={styles.row}>
           <SelectField
@@ -368,7 +383,7 @@ export default function MemorizationScreen() {
             label="إلى سورة"
             title="سورة النهاية"
             value={toSurah}
-            options={surahOptions(Number(fromSurah) || 1)}
+            options={surahOptions(surahOrder)}
             onChange={(v) => {
               setToSurah(v);
               setToAyah("");
@@ -380,7 +395,7 @@ export default function MemorizationScreen() {
             style={styles.narrow}
             label="الآية"
             value={toAyah}
-            options={ayahOptions(toSurah, sameSurah ? Number(fromAyah) || 1 : 1)}
+            options={ayahOptions(toSurah)}
             onChange={setToAyah}
             disabled={!toSurah}
             placeholder="—"
@@ -392,11 +407,7 @@ export default function MemorizationScreen() {
                 السورة كاملة
               </AppText>
             </Pressable>
-            {backwards ? (
-              <AppText variant="caption" color={colors.danger} numberOfLines={1} style={{ flex: 1, textAlign: "left" }}>
-                نهاية القراءة قبل بدايتها
-              </AppText>
-            ) : null}
+            <Chips options={SURAH_ORDERS} value={surahOrder} onChange={setSurahOrder} columns={2} size="sm" style={{ flex: 1 }} />
           </View>
         </View>
       </Card>
