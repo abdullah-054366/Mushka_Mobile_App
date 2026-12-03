@@ -7,9 +7,9 @@ import { useAuth } from "@/auth/AuthContext";
 import AppText from "@/components/AppText";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
-import CardRow from "@/components/CardRow";
 import Chips from "@/components/Chips";
 import ProgressRing from "@/components/ProgressRing";
+import StatTile, { StatTileRow } from "@/components/StatTile";
 import Hero from "@/components/Hero";
 import ProgressBar from "@/components/ProgressBar";
 import Screen from "@/components/Screen";
@@ -57,9 +57,11 @@ function planState({ plan, view }) {
   const missed = view?.rows.filter((row) => row.kind === "missed").length ?? 0;
   const next = view?.rows.find((row) => row.kind === "upcoming");
 
-  const closed = Boolean(t?.closedIncomplete);
+  // خطة منهاة لا تحتاج متابعة: المعلّم قرّر فيها، فبقاؤها في الأعلى يُغرق القسم
+  // بما لا يُفعل به شيء حتى يكفّ عن قراءته.
+  const closed = plan.isActive && Boolean(t?.closedIncomplete);
   // المتأخّر: جلسة فائتة هذا الشهر، أو جلسة اليوم تحمل مقدار ما تأخّر.
-  const late = !closed && (missed > 0 || Boolean(todayRow?.catchUp));
+  const late = plan.isActive && !closed && (missed > 0 || Boolean(todayRow?.catchUp));
   const key = closed
     ? "closed"
     : late
@@ -75,24 +77,6 @@ function planState({ plan, view }) {
   return { plan, totals: t, todayRow, next, missed, closed, late, key, needsFollowUp: closed || late };
 }
 
-// ثابت لا من colors: الترويسة داكنة في الوضعين، وdarkPalette لا يُعرّف amber100.
-const TILE_ACCENT = "#FEF3C7";
-
-/** رقم ثانوي في مربّع شبه شفاف؛ accent للرقم الذي يستدعي عملاً. */
-function StatTile({ label, value, accent = false }) {
-  const colors = useColors();
-  const styles = useStyles();
-  return (
-    <View style={styles.statTile}>
-      <AppText variant="subheading" color={accent ? TILE_ACCENT : colors.onPrimary}>
-        {value}
-      </AppText>
-      <AppText variant="micro" color={colors.emerald100} numberOfLines={1}>
-        {label}
-      </AppText>
-    </View>
-  );
-}
 
 function SectionLabel({ text, count, tone }) {
   const colors = useColors();
@@ -140,7 +124,8 @@ function FollowUpCard({ item, onOpen }) {
               {totals.progress}٪
             </AppText>
           </View>
-          <View style={{ flex: 1, gap: 5 }}>
+
+          <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
             <AppText variant="bodyBold" numberOfLines={1}>
               {plan.studentName}
             </AppText>
@@ -150,25 +135,26 @@ function FollowUpCard({ item, onOpen }) {
               </AppText>
             </View>
           </View>
+
+          <View style={styles.followAmount}>
+            <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>
+              {closed ? "المتبقّي من النطاق" : "المطلوب الآن"}
+            </AppText>
+            <AppText variant="subheading" numberOfLines={1}>
+              {headline}
+            </AppText>
+          </View>
         </View>
 
         <ProgressBar value={totals.progress} height={6} tone={closed ? "danger" : "primary"} />
 
-        <View style={styles.followBody}>
-          <AppText variant="micro" color={colors.textMuted}>
-            {closed ? "المتبقّي من النطاق" : "المطلوب الآن"}
-          </AppText>
-          <AppText variant="subheading" numberOfLines={1}>
-            {headline}
-          </AppText>
-          <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>
-            {closed
-              ? `انتهت ${formatDay(totals.endDate)}`
-              : todayRow
-                ? `${amountLabel(todayRow.lines)}${todayRow.catchUp ? " · يشمل المتأخّر" : ""}`
-                : `القادمة ${WEEKDAYS[item.next?.weekday] ?? "—"}`}
-          </AppText>
-        </View>
+        <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>
+          {closed
+            ? `انتهت ${formatDay(totals.endDate)}`
+            : todayRow
+              ? `${amountLabel(todayRow.lines)}${todayRow.catchUp ? " · يشمل المتأخّر" : ""}`
+              : `القادمة ${WEEKDAYS[item.next?.weekday] ?? "—"}`}
+        </AppText>
       </Pressable>
     </Card>
   );
@@ -313,27 +299,28 @@ export default function PlansScreen() {
         <View style={styles.heroRow}>
           <ProgressRing percent={summary.average} />
 
-          <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
-            <View style={styles.heroTop}>
-              <View style={{ flex: 1 }}>
-                <AppText variant="heading" color={colors.onPrimary} numberOfLines={2}>
-                  خطط الحفظ والمراجعة
-                </AppText>
-                <AppText variant="micro" color={colors.emerald100} style={{ marginTop: 2 }}>
-                  {summary.plans} خطة لـ {summary.students} {summary.students === 1 ? "طالب" : "طالباً"}
-                </AppText>
-              </View>
-              {isStaff ? (
-                <Button title="خطة" icon="plus" tone="glass" size="sm" onPress={() => router.push("/plans/new")} />
-              ) : null}
-            </View>
-
-            <View style={styles.heroTiles}>
+          <View style={{ flex: 1, minWidth: 0, gap: spacing.sm }}>
+            <StatTileRow>
               <StatTile label="مطلوب اليوم" value={summary.dueToday} />
               <StatTile label="تحتاج متابعة" value={summary.followUp} accent={summary.followUp > 0} />
-            </View>
+            </StatTileRow>
+            <StatTileRow>
+              <StatTile label="الخطط" value={summary.plans} />
+              <StatTile label={summary.students === 1 ? "طالب" : "الطلاب"} value={summary.students} />
+            </StatTileRow>
           </View>
         </View>
+
+        {isStaff ? (
+          <Button
+            title="خطة جديدة"
+            icon="plus"
+            tone="onHero"
+            size="sm"
+            style={{ marginTop: spacing.md }}
+            onPress={() => router.push("/plans/new")}
+          />
+        ) : null}
       </Hero>
 
       <View style={{ gap: spacing.md }}>
@@ -367,11 +354,11 @@ export default function PlansScreen() {
           {followUp.length ? (
             <View style={{ gap: spacing.md }}>
               <SectionLabel text="تحتاج متابعة" count={followUp.length} tone={colors.danger} />
-              <CardRow itemWidth={245}>
+              <View style={{ gap: spacing.sm }}>
                 {followUp.map((item) => (
                   <FollowUpCard key={item.plan.memorizationPlanId} item={item} onOpen={() => open(item)} />
                 ))}
-              </CardRow>
+              </View>
             </View>
           ) : null}
 
@@ -391,17 +378,6 @@ export default function PlansScreen() {
 
 const useStyles = makeStyles((colors) => ({
   heroRow: { flexDirection: "row", alignItems: "center", gap: 18 },
-  heroTop: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
-  heroTiles: { flexDirection: "row", gap: spacing.sm },
-  statTile: {
-    flex: 1,
-    minWidth: 0,
-    gap: 1,
-    borderRadius: radius.lg,
-    backgroundColor: "rgba(255,255,255,0.14)",
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
   sectionLabel: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   countPill: {
     minWidth: 22,
@@ -416,6 +392,7 @@ const useStyles = makeStyles((colors) => ({
   followCard: { padding: spacing.lg },
   followInner: { gap: spacing.md },
   followTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  followAmount: { alignItems: "flex-start", maxWidth: "42%", gap: 2 },
   dial: {
     width: 54,
     height: 54,
@@ -425,7 +402,6 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: "center",
   },
   pill: { alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
-  followBody: { gap: 1, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border },
 
   row: {
     flexDirection: "row",

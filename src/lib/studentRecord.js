@@ -108,6 +108,9 @@ function pagesWord(n) {
 }
 
 export function formatAmount(totalLines) {
+  // لا تسميع = صفر، لا «أقل من ربع صفحة». الأخيرة تصف مقداراً ضئيلاً وقع،
+  // وهذا لم يقع منه شيء.
+  if (!(totalLines > 0)) return "0";
   const pages = totalLines / 15;
   let whole = Math.floor(pages);
   const rest = pages - whole;

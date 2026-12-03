@@ -2,16 +2,19 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { getMemorizationRecords } from "@/api/memorization";
-import { getMemorizationPlan, updateMemorizationPlanStatus } from "@/api/plans";
+import { extendMemorizationPlan, getMemorizationPlan, updateMemorizationPlanStatus } from "@/api/plans";
 import { useAuth } from "@/auth/AuthContext";
 import AppText from "@/components/AppText";
 import Badge from "@/components/Badge";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
+import Chips from "@/components/Chips";
+import Dialog from "@/components/Dialog";
 import MonthPicker from "@/components/MonthPicker";
 import Notice from "@/components/Notice";
 import ProgressBar from "@/components/ProgressBar";
 import Screen from "@/components/Screen";
+import TextField from "@/components/TextField";
 import { EmptyState, ErrorState, LoadingView } from "@/components/StateViews";
 import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/lib/toast";
@@ -68,6 +71,10 @@ export default function PlanScheduleScreen() {
   const today = todayISO();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [busy, setBusy] = useState(false);
+  const [endOpen, setEndOpen] = useState(false);
+  const [endReason, setEndReason] = useState("");
+  const [extendOpen, setExtendOpen] = useState(false);
+  const [extendMonths, setExtendMonths] = useState("1");
 
   const { data, setData, error, loading, reload } = useApi(
     async () => {
@@ -88,14 +95,31 @@ export default function PlanScheduleScreen() {
     [plan, data, today, month],
   );
 
-  // إيقاف الخطة وتفعيلها هنا لا في القائمة: القائمة للمسح والتفاصيل للتصرّف.
-  async function toggleStatus() {
+  // إنهاء الخطة وإعادة تفعيلها هنا لا في القائمة: القائمة للمسح والتفاصيل للتصرّف.
+  async function setStatus(isActive, reason) {
     setBusy(true);
     try {
-      const updated = await updateMemorizationPlanStatus(plan.memorizationPlanId, !plan.isActive);
+      const updated = await updateMemorizationPlanStatus(plan.memorizationPlanId, isActive, reason);
       setData((cur) => (cur ? { ...cur, plan: { ...cur.plan, ...updated } } : cur));
+      setEndOpen(false);
+      setEndReason("");
+      toast.success(isActive ? "أُعيد تفعيل الخطة." : "أُنهيت الخطة، وسُجّل ذلك في سجل التدقيق.");
     } catch (e) {
       toast.error(apiErrorMessage(e, "تعذّر تغيير حالة الخطة."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function extend() {
+    setBusy(true);
+    try {
+      const updated = await extendMemorizationPlan(plan.memorizationPlanId, Number(extendMonths));
+      setData((cur) => (cur ? { ...cur, plan: { ...cur.plan, ...updated } } : cur));
+      setExtendOpen(false);
+      toast.success("مُدّدت الخطة وأُعيد تفعيلها.");
+    } catch (e) {
+      toast.error(apiErrorMessage(e, "تعذّر تمديد الخطة."));
     } finally {
       setBusy(false);
     }
@@ -106,6 +130,9 @@ export default function PlanScheduleScreen() {
 
   const isReview = plan.type === 1;
   const t = view.totals;
+  // «انتهت» = اكتمل نطاقها أو مضى تاريخ نهايتها. قبل ذلك التمديد والإنهاء معطّلان:
+  // لا تُمدَّد مدّة لم تنقضِ، ولا تُنهى خطة لم تبدأ تعثّر بعد.
+  const planOver = Boolean(t?.completed) || Boolean(t?.closedIncomplete) || !plan.isActive;
   const todayRow = view.rows.find((r) => r.kind === "today");
   const days = (plan.daysOfWeek ?? []).map((d) => WEEKDAYS[d]).filter(Boolean).join("، ");
 
@@ -151,12 +178,21 @@ export default function PlanScheduleScreen() {
                   onPress={() => router.push(`/plans/new?planId=${plan.memorizationPlanId}`)}
                 />
                 <Button
-                  title={plan.isActive ? "إيقاف" : "تفعيل"}
+                  title="تمديد"
+                  icon="calendar"
+                  tone="ghost"
+                  size="sm"
+                  disabled={!planOver || !plan.endDate}
+                  onPress={() => setExtendOpen(true)}
+                />
+                <Button
+                  title={plan.isActive ? "إنهاء" : "تفعيل"}
                   icon={plan.isActive ? "block" : "checkCircle"}
                   tone="ghost"
                   size="sm"
                   loading={busy}
-                  onPress={toggleStatus}
+                  disabled={plan.isActive && !planOver}
+                  onPress={plan.isActive ? () => setEndOpen(true) : () => setStatus(true)}
                 />
               </View>
             ) : null}
@@ -255,7 +291,56 @@ export default function PlanScheduleScreen() {
         <AppText variant="micro" color={colors.textFaint}>
           المطلوب يُحسب من آخر موضع سمّعه الطالب فعلاً؛ فإن فاتت جلسة انتقل مقدارها إلى الجلسة التالية. المقادير حسب مصحف المدينة.
         </AppText>
-      </Screen>
+        <Dialog
+        visible={extendOpen}
+        title="تمديد الخطة"
+        hint={plan?.studentName}
+        busy={busy}
+        onClose={() => setExtendOpen(false)}
+        onSubmit={extend}
+        submitLabel="تمديد"
+        submitIcon="calendar"
+      >
+        <AppText variant="body">
+          تُضاف المدّة إلى تاريخ النهاية، ويُعاد توزيع المتبقّي على الجلسات القادمة. وتُفعَّل الخطة إن كانت منهاة.
+        </AppText>
+        <Chips
+          options={[
+            { value: "1", label: "شهر" },
+            { value: "2", label: "شهران" },
+            { value: "3", label: "ثلاثة" },
+          ]}
+          value={extendMonths}
+          onChange={setExtendMonths}
+          columns={3}
+          size="sm"
+        />
+      </Dialog>
+
+      <Dialog
+        visible={endOpen}
+        title="إنهاء الخطة"
+        hint={plan?.studentName}
+        busy={busy}
+        onClose={() => setEndOpen(false)}
+        onSubmit={() => setStatus(false, endReason)}
+        submitLabel="إنهاء"
+        submitIcon="block"
+        submitTone="danger"
+      >
+        <AppText variant="body">
+          تخرج الخطة من «تحتاج متابعة» ولا تُحذف سجلاتها. يبقى بوسعك إعادة تفعيلها.
+        </AppText>
+        <TextField
+          label="سبب الإنهاء"
+          value={endReason}
+          onChangeText={setEndReason}
+          maxLength={200}
+          placeholder="ترك الطالب الحلقة مثلاً"
+          hint="اختياري، ويُحفظ في سجل التدقيق."
+        />
+      </Dialog>
+    </Screen>
     </>
   );
 }

@@ -55,7 +55,7 @@ export default function StudentRecordTab() {
   const { user } = useAuth();
   if (user?.role === "Student") {
     return user.studentId ? (
-      <StudentRecord studentId={user.studentId} title="سجلي الشهري" />
+      <StudentRecord studentId={user.studentId} title="سجلي الشهري" edges={["top"]} />
     ) : (
       <ErrorState message="لا يوجد ملف طالب مرتبط بهذا الحساب." />
     );

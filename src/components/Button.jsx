@@ -13,6 +13,8 @@ const useTones = makeTokens((colors) => ({
   soft: { bg: colors.emerald50, fg: colors.primaryText, pressed: colors.borderAccent },
   light: { bg: colors.surface, fg: colors.primaryText, pressed: colors.emerald50 },
   glass: { bg: "rgba(255,255,255,0.15)", fg: colors.onPrimary, border: "rgba(255,255,255,0.35)", pressed: "rgba(255,255,255,0.25)" },
+  // للأسطح الداكنة الثابتة (الترويسة): أبيض في الوضعين، لا يتبع اللوحة.
+  onHero: { bg: "#FFFFFF", fg: "#065F46", pressed: "#D1FAE5" },
 }));
 
 export default function Button({

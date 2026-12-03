@@ -16,14 +16,17 @@ const ARC = "#A7F3D0";
  */
 export default function ProgressRing({ percent, size = 92, label = "الإنجاز" }) {
   const colors = useColors();
-  const safe = Math.max(0, Math.min(100, Number(percent) || 0));
+  // percent = null يعني «لا نعرف»: شرطة بلا قوس. رقمٌ محسوب على مقام مجهول
+  // أسوأ من لا رقم، لأنّ القارئ يصدّقه.
+  const known = Number.isFinite(Number(percent)) && percent !== null;
+  const safe = known ? Math.max(0, Math.min(100, Number(percent))) : 0;
 
   return (
     <View
       style={{ width: size, height: size }}
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`${label} ${safe} في المئة`}
+      accessibilityLabel={known ? `${label} ${safe} في المئة` : `${label} غير متاح`}
     >
       <Svg width={size} height={size} viewBox="0 0 92 92">
         <Circle cx="46" cy="46" r={RADIUS} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth={9} />
@@ -36,13 +39,13 @@ export default function ProgressRing({ percent, size = 92, label = "الإنجا
           strokeWidth={9}
           strokeLinecap="round"
           strokeDasharray={CIRCUMFERENCE}
-          strokeDashoffset={CIRCUMFERENCE * (1 - safe / 100)}
+          strokeDashoffset={known ? CIRCUMFERENCE * (1 - safe / 100) : CIRCUMFERENCE}
           transform="rotate(-90 46 46)"
         />
       </Svg>
       <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" }}>
-        <AppText variant="heading" color={colors.onPrimary} style={{ fontSize: 26, lineHeight: 30 }}>
-          {safe}٪
+        <AppText variant="heading" color={colors.onPrimary} style={{ fontSize: 20, lineHeight: 24 }}>
+          {known ? `${safe}٪` : "—"}
         </AppText>
         <AppText variant="micro" color={colors.emerald100}>
           {label}

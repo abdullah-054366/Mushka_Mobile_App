@@ -10,9 +10,9 @@ import Badge from "@/components/Badge";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
 import MonthPicker from "@/components/MonthPicker";
+import Hero from "@/components/Hero";
 import Screen from "@/components/Screen";
-import CardRow from "@/components/CardRow";
-import StatCard from "@/components/StatCard";
+import StatTile, { StatTileRow } from "@/components/StatTile";
 import { EmptyState, ErrorState, LoadingView } from "@/components/StateViews";
 import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/lib/toast";
@@ -35,6 +35,7 @@ import { makeStyles, useColors } from "@/lib/appearance";
 import { radius, spacing } from "@/theme";
 
 const amountText = (lines) => {
+  if (!(lines > 0)) return "0";
   const text = formatAmount(lines);
   return /^\d+$/.test(text) ? `${text} صفحة` : text;
 };
@@ -45,7 +46,7 @@ const rangeText = (entry) =>
     : `${plainSurahName(entry.fromSurah)} ${entry.fromAyah} ← ${plainSurahName(entry.toSurah)} ${entry.toAyah}`;
 
 // سجل الطالب الشهري: الحضور + جلسات الحفظ والمراجعة في صفوف أيام.
-export default function StudentRecord({ studentId, title = "سجل الطالب" }) {
+export default function StudentRecord({ studentId, title = "سجل الطالب", edges = [] }) {
   const colors = useColors();
   const styles = useStyles();
   const thisMonth = currentMonthKey(todayISO());
@@ -155,26 +156,28 @@ export default function StudentRecord({ studentId, title = "سجل الطالب"
 
   return (
     <Screen
-      edges={[]}
+      edges={edges}
       onRefresh={reload}
       hero={
-        <View>
-          <AppText variant="bodyBold" color={colors.emerald700}>
-            {title}
-          </AppText>
-          <AppText variant="display" color={colors.slate900} numberOfLines={2} style={{ marginTop: 4 }}>
-            {name}
-          </AppText>
-        </View>
+        <Hero contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+          <View>
+            <AppText variant="micro" color={colors.emerald100}>
+              {title}
+            </AppText>
+            <AppText variant="heading" color={colors.onPrimary} numberOfLines={1}>
+              {name}
+            </AppText>
+          </View>
+
+          <StatTileRow>
+            <StatTile label="أيام الحضور" value={view.attendedDays} />
+            <StatTile label="الحفظ" value={amountText(view.stats.memorization.totalLines)} />
+            <StatTile label="المراجعة" value={amountText(view.stats.review.totalLines)} />
+          </StatTileRow>
+        </Hero>
       }
     >
       <MonthPicker value={month} onChange={setMonth} maxMonth={thisMonth} />
-
-      <CardRow itemWidth={245}>
-        <StatCard compact label="أيام الحضور" value={view.attendedDays} icon="attendance" tone="green" />
-        <StatCard compact label="الحفظ" value={amountText(view.stats.memorization.totalLines)} icon="book" tone="gold" />
-        <StatCard compact label="المراجعة" value={amountText(view.stats.review.totalLines)} icon="refresh" tone="sky" />
-      </CardRow>
 
       <Button title="تصدير الشهر إلى Excel" icon="download" tone="soft" loading={exporting} onPress={exportMonth} />
 
