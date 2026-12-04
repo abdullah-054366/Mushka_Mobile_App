@@ -4,6 +4,7 @@ import Badge from "@/components/Badge";
 import Dialog from "@/components/Dialog";
 import { useColors } from "@/lib/appearance";
 import { formatISODate } from "@/components/DateField";
+import { useAppCalendar } from "@/lib/appCalendar";
 import { TYPE_LABEL } from "@/lib/memorization";
 import { fmtNumber, getReading, gradeFromNotes, noteWithoutGrade, plainSurahName } from "@/lib/quran";
 import { spacing } from "@/theme";
@@ -34,6 +35,7 @@ function toSessions(records) {
 
 // ما سُجّل لطالب في يوم بعينه: يُفتح بالضغط على صورته في شريط المسجَّلين.
 export default function StudentDayRecords({ student, records, date, onClose }) {
+  useAppCalendar();
   const colors = useColors();
   const sessions = student ? toSessions(records.filter((r) => Number(r.studentId) === student.studentId)) : [];
 

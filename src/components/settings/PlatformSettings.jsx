@@ -5,6 +5,7 @@ import Card from "@/components/Card";
 import Chips from "@/components/Chips";
 import { ErrorState, LoadingView } from "@/components/StateViews";
 import { useApi } from "@/hooks/useApi";
+import { setAppCalendar } from "@/lib/appCalendar";
 import { apiErrorMessage } from "@/lib/apiError";
 import { useToast } from "@/lib/toast";
 import { useColors } from "@/lib/appearance";
@@ -34,6 +35,7 @@ export default function PlatformSettings() {
     try {
       const saved = await updatePlatformSettings({ calendar: value });
       if (saved) setData(saved);
+      setAppCalendar(value);
       toast.success("حُفظ. يسري على كل المراكز.");
     } catch (e) {
       setData(previous);

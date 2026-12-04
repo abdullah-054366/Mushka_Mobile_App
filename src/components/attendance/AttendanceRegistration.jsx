@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRefocus } from "@/hooks/useRefocus";
+import { useAppCalendar } from "@/lib/appCalendar";
 import { Alert, Pressable, View } from "react-native";
 import { getAttendance, getAttendanceHalaqas, getStudentsByHalaqa, saveAttendance } from "@/api/attendance";
 import AppText from "@/components/AppText";
@@ -26,6 +27,7 @@ const WEEKDAY_NAMES = ["الأحد", "الإثنين", "الثلاثاء", "ال
 
 // تسجيل الحضور لحلقة في يوم محدد (مطابق لصفحة الويب AttendanceRegistration).
 export default function AttendanceRegistration() {
+  useAppCalendar(); // تواريخ الحضور بتقويم المركز
   const colors = useColors();
   const styles = useStyles();
   const today = todayISO();

@@ -12,6 +12,7 @@ import { ErrorState, LoadingView } from "@/components/StateViews";
 import SwitchRow from "@/components/SwitchRow";
 import TextField from "@/components/TextField";
 import { useApi } from "@/hooks/useApi";
+import { setAppCalendar } from "@/lib/appCalendar";
 import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
 import { WEEKDAYS } from "@/lib/planSchedule";
@@ -82,7 +83,7 @@ export default function CenterSettings({ isAdmin }) {
 
     setSaving(true);
     try {
-      await updateCenterSettings(
+      const saved = await updateCenterSettings(
         {
           centerName: form.centerName.trim(),
           phone: form.phone.trim() || null,
@@ -96,6 +97,8 @@ export default function CenterSettings({ isAdmin }) {
         },
         target,
       );
+      // مسؤول المركز يرى أثر اختياره فوراً؛ مدير المنصّة يعدّل مركزاً غير مركزه.
+      if (!isAdmin && saved) setAppCalendar(saved.calendar ?? saved.platformCalendar);
       toast.success("تم حفظ إعدادات المركز.");
     } catch (e) {
       toast.error(apiErrorMessage(e));

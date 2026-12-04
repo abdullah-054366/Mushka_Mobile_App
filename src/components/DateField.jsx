@@ -5,6 +5,8 @@ import AppText from "@/components/AppText";
 import Button from "@/components/Button";
 import Icon from "@/components/Icon";
 import { makeStyles, useColors } from "@/lib/appearance";
+import { getAppCalendar, useAppCalendar } from "@/lib/appCalendar";
+import { supportsHijri } from "@/lib/calendar";
 import { radius, spacing } from "@/theme";
 
 // القيمة نص بصيغة YYYY-MM-DD (كما يتعامل معها الـ API).
@@ -15,15 +17,18 @@ const toDate = (iso) => {
 const toISO = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
+// تقويم العرض حسب إعداد المركز/المنصّة. المنتقي نفسه يبقى ميلادياً (منتقي النظام لا يدعم الهجري).
+const dateLocale = () => (getAppCalendar() === "hijri" && supportsHijri() ? "ar-SA-u-ca-islamic-umalqura" : "ar");
+
 export function formatISODate(iso) {
   if (!iso) return "";
-  return new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(toDate(iso));
+  return new Intl.DateTimeFormat(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(toDate(iso));
 }
 
 // صيغة قصيرة للشريحة: "١٩ نوفمبر".
 export function formatShortDate(iso) {
   if (!iso) return "";
-  return new Intl.DateTimeFormat("ar", { day: "numeric", month: "long" }).format(toDate(iso));
+  return new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "long" }).format(toDate(iso));
 }
 
 export default function DateField({
@@ -37,6 +42,7 @@ export default function DateField({
   today, // حين يساويه التاريخ تُعرض كلمة "اليوم"
   style,
 }) {
+  useAppCalendar(); // إعادة الرسم عند تغيّر التقويم
   const colors = useColors();
   const styles = useStyles();
   const [iosOpen, setIosOpen] = useState(false);
