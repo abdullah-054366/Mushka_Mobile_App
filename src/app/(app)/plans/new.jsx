@@ -16,7 +16,8 @@ import { LoadingView } from "@/components/StateViews";
 import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
-import { formatDate, todayISO } from "@/lib/format";
+import { formatAppDate, todayISO } from "@/lib/format";
+import { useAppCalendar } from "@/lib/appCalendar";
 import { parseDays } from "@/components/DaysPicker";
 import { amountLabel, estimateBoundedPlan, spanEndKey, WEEKDAYS } from "@/lib/planSchedule";
 import { LINES_PER_PAGE } from "@/lib/quranLines";
@@ -59,6 +60,7 @@ const monthSpan = (start, end) => {
 };
 
 export default function NewPlanScreen() {
+  useAppCalendar();
   const colors = useColors();
   const styles = useStyles();
   const router = useRouter();
@@ -414,7 +416,7 @@ export default function NewPlanScreen() {
                   {amountLabel(bounded.linesPerSession)}
                 </AppText>
                 <AppText variant="caption" color={colors.textBody}>
-                  تنتهي {formatDate(endDate)} · النطاق {bounded.totalPages} صفحة
+                  تنتهي {formatAppDate(endDate)} · النطاق {bounded.totalPages} صفحة
                 </AppText>
               </View>
             ) : null}
@@ -434,8 +436,8 @@ export default function NewPlanScreen() {
                 </AppText>
                 <AppText variant="caption" color={colors.textBody}>
                   {fixedOutcome.complete
-                    ? `قبل ${formatDate(endDate)}`
-                    : `وتُقفل الخطة ناقصة في ${formatDate(endDate)}`}
+                    ? `قبل ${formatAppDate(endDate)}`
+                    : `وتُقفل الخطة ناقصة في ${formatAppDate(endDate)}`}
                 </AppText>
               </View>
             ) : null}

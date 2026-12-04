@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { appDateLocale, useAppCalendar } from "@/lib/appCalendar";
 import { View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { getMemorizationRecords } from "@/api/memorization";
@@ -35,7 +36,7 @@ const useKinds = makeTokens((colors) => ({
 }));
 
 const formatDay = (date) =>
-  new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  new Intl.DateTimeFormat(appDateLocale(), { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
 function rangeText(from, to) {
   if (!from || !to) return "—";
@@ -60,6 +61,7 @@ function MiniStat({ label, value, tone }) {
 }
 
 export default function PlanScheduleScreen() {
+  useAppCalendar(); // تواريخ الخطة بتقويم المركز
   const colors = useColors();
   const styles = useStyles();
   const KINDS = useKinds();

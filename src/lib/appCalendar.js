@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { getPlatformSettings } from "@/api/account";
+import { supportsHijri } from "@/lib/calendar";
 
 /**
  * تقويم العرض الفعلي للمستخدم: تقويم مركزه إن اختاره مسؤول المركز، وإلا تقويم المنصّة
@@ -13,6 +14,9 @@ const listeners = new Set();
 const STALE_MS = 60_000;
 
 export const getAppCalendar = () => calendar;
+
+/** لغة Intl لعرض التواريخ بتقويم التطبيق (أرقام عربية). */
+export const appDateLocale = () => (calendar === "hijri" && supportsHijri() ? "ar-SA-u-ca-islamic-umalqura" : "ar");
 
 export function setAppCalendar(value) {
   const next = value === "hijri" ? "hijri" : "gregorian";

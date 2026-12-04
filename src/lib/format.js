@@ -1,4 +1,5 @@
 import { APP_TIMEZONE } from "@/config";
+import { appDateLocale } from "@/lib/appCalendar";
 
 // تاريخ اليوم بصيغة YYYY-MM-DD بتوقيت الرياض.
 export function todayISO() {
@@ -53,3 +54,16 @@ export function formatTodayLine() {
 
 // تحويل الأرقام إلى الأرقام العربية (١٢٣) لتتسق مع واجهة التطبيق.
 export const arDigits = (value) => String(value ?? "").replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+
+// مثل formatDate لكن بتقويم التطبيق (هجري/ميلادي حسب إعداد المركز).
+export function formatAppDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat(appDateLocale(), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: APP_TIMEZONE,
+  }).format(date);
+}
