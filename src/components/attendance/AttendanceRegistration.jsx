@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useRefocus } from "@/hooks/useRefocus";
 import { Alert, Pressable, View } from "react-native";
 import { getAttendance, getAttendanceHalaqas, getStudentsByHalaqa, saveAttendance } from "@/api/attendance";
 import AppText from "@/components/AppText";
@@ -62,6 +63,9 @@ export default function AttendanceRegistration() {
   useEffect(() => {
     loadHalaqas();
   }, []);
+
+  // حلقة أُضيفت أو عُدّلت في تبويب آخر تظهر عند العودة هنا.
+  useRefocus(loadHalaqas);
 
   // طلاب الحلقة + حضور هذا اليوم فقط.
   useEffect(() => {

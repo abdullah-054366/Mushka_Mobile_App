@@ -4,7 +4,7 @@ import { getSurahMeta } from "quran-meta/hafs";
 import { getAttendance } from "@/api/attendance";
 import { getMemorizationRecords } from "@/api/memorization";
 import { getStudentById } from "@/api/students";
-import { getStudyDays } from "@/api/studentRecord";
+import { studyDaysOf } from "@/api/studentRecord";
 import AppText from "@/components/AppText";
 import Badge from "@/components/Badge";
 import Button from "@/components/Button";
@@ -57,13 +57,13 @@ export default function StudentRecord({ studentId, title = "سجل الطالب"
 
   const { data, error, loading, reload } = useApi(
     async () => {
-      const [student, attendance, records, studyDays] = await Promise.all([
+      const [student, attendance, records] = await Promise.all([
         getStudentById(studentId),
         getAttendance({ from, to }),
         getMemorizationRecords({ studentId, from, to }),
-        getStudyDays(),
       ]);
-      return { student, attendance: asList(attendance), records: asList(records), studyDays };
+      // أيام الشهر المعروضة هي أيام انعقاد حلقة الطالب نفسها.
+      return { student, attendance: asList(attendance), records: asList(records), studyDays: studyDaysOf(student) };
     },
     [studentId, month],
     { fallbackError: "تعذّر تحميل سجل الطالب." },

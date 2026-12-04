@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { getMemorizationRecords } from "@/api/memorization";
 import { getMemorizationPlans } from "@/api/plans";
 import { useAuth } from "@/auth/AuthContext";
@@ -231,12 +231,7 @@ export default function PlansScreen() {
     { fallbackError: "تعذّر تحميل الخطط." },
   );
 
-  // تحديث القائمة عند العودة من شاشة إنشاء خطة.
-  useFocusEffect(
-    useCallback(() => {
-      reload();
-    }, [reload]),
-  );
+  // التحديث عند العودة من شاشة إنشاء خطة يتم تلقائياً في useApi.
 
   const items = useMemo(() => {
     const plans = data?.plans ?? [];

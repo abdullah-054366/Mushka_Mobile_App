@@ -5,8 +5,8 @@ import { formatTodayLine } from "@/lib/format";
 import { makeStyles } from "@/lib/appearance";
 import { fonts } from "@/theme";
 
-// الترحيب + التاريخ الهجري والميلادي + سطر إحصاءات المركز (للمعلم ومسؤول المركز).
-// stats: ناتج useCenterStats، أو null لمن لا يرى الإحصاءات (الطالب ومدير المنصة).
+// الترحيب + التاريخ الهجري والميلادي + سطر إحصاءات قصير.
+// stats: { loading, error, reload, items: [{ value, label }] } أو null لمن لا يرى إحصاءات (الطالب).
 export default function WelcomeBanner({ user, stats, children }) {
   const styles = useStyles();
   return (
@@ -20,7 +20,7 @@ export default function WelcomeBanner({ user, stats, children }) {
 }
 
 function StatsLine({ stats, styles }) {
-  const { data, loading, error, reload } = stats;
+  const { items, loading, error, reload } = stats;
 
   if (loading) {
     return (
@@ -30,7 +30,7 @@ function StatsLine({ stats, styles }) {
     );
   }
 
-  if (error || !data) {
+  if (error || !items) {
     return (
       <Pressable onPress={reload} accessibilityRole="button" style={styles.stats}>
         <AppText style={styles.statLabel}>تعذّر تحميل الإحصاءات · اضغط للإعادة</AppText>
@@ -40,18 +40,11 @@ function StatsLine({ stats, styles }) {
 
   return (
     <View style={styles.stats}>
-      <AppText
-        style={styles.statLabel}
-        accessibilityLabel={`${data.activeCount} طالب نشط`}
-      >
-        <AppText style={styles.statValue}>{data.activeCount}</AppText> طالب نشط
-      </AppText>
-      <AppText
-        style={styles.statLabel}
-        accessibilityLabel={`حضور اليوم ${data.rate}٪، ${data.presentCount} من ${data.activeCount}`}
-      >
-        <AppText style={styles.statValue}>{data.rate}٪</AppText> حضور اليوم
-      </AppText>
+      {items.map((item) => (
+        <AppText key={item.label} style={styles.statLabel} accessibilityLabel={`${item.value} ${item.label}`}>
+          <AppText style={styles.statValue}>{item.value}</AppText> {item.label}
+        </AppText>
+      ))}
     </View>
   );
 }

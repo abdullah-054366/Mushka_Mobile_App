@@ -7,8 +7,9 @@ import Screen from "@/components/Screen";
 import ActionCard from "@/components/dashboard/ActionCard";
 import { useCenterStats } from "@/components/dashboard/CenterStats";
 import Leaderboard from "@/components/dashboard/Leaderboard";
-import PlatformOverview from "@/components/dashboard/PlatformOverview";
+import PlatformOverview, { usePlatformOverview } from "@/components/dashboard/PlatformOverview";
 import WelcomeBanner from "@/components/dashboard/WelcomeBanner";
+import { arDigits } from "@/lib/format";
 import { getNavItems } from "@/lib/navigation";
 import { ADMINS, CENTER_ONLY, hasRole } from "@/lib/roles";
 import { makeStyles } from "@/lib/appearance";
@@ -26,6 +27,16 @@ export default function HomeScreen() {
   const canRecordAttendance = hasRole(role, CENTER_ONLY);
   // إحصاءات المركز تظهر داخل بطاقة الترحيب بدل بطاقتين منفصلتين.
   const centerStats = useCenterStats(refreshKey, isCenterStaff);
+  const overview = usePlatformOverview(refreshKey, isAdmin);
+
+  // أهم رقمين لكل دور يظهران في سطر داخل بطاقة الترحيب.
+  // مدير المنصة: بلا سطر أرقام في الترحيب (تفاصيله في لوحة المنصة تحته).
+  const bannerStats = isCenterStaff
+      ? toBanner(centerStats, (d) => [
+          { value: arDigits(d.activeCount), label: "طالب نشط" },
+          { value: `${arDigits(d.rate)}٪`, label: "حضور اليوم" },
+        ])
+      : null;
 
   // بطاقات التنقّل السريع. لإضافة واحدة أضف سطراً هنا؛ ولحذفها احذف سطرها.
   // التصفية تعتمد على getNavItems فلا تظهر بطاقة لشاشة لا يملكها هذا الدور.
@@ -50,9 +61,9 @@ export default function HomeScreen() {
 
   return (
     <Screen onRefresh={async () => setRefreshKey((k) => k + 1)}>
-      <WelcomeBanner user={user} stats={isCenterStaff ? centerStats : null} />
+      <WelcomeBanner user={user} stats={bannerStats} />
 
-      {isAdmin ? <PlatformOverview refreshKey={refreshKey} /> : null}
+      {isAdmin ? <PlatformOverview overview={overview} refreshKey={refreshKey} /> : null}
 
       {/* المتميّزون للمعلّم ومسؤول المركز والطالب؛ مدير المنصّة لا يرى بيانات الطلاب. */}
       {!isAdmin ? <Leaderboard refreshKey={refreshKey} /> : null}
@@ -82,6 +93,10 @@ export default function HomeScreen() {
 
     </Screen>
   );
+}
+
+function toBanner({ data, loading, error, reload }, build) {
+  return { loading, error, reload, items: data ? build(data) : null };
 }
 
 const useStyles = makeStyles(() => ({

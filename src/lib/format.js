@@ -50,3 +50,6 @@ export function formatTodayLine() {
   const gregorianMonth = gregorian.replace(/[0-9\s]/g, "");
   return hijri.includes(gregorianMonth) ? hijri : `${hijri} · ${gregorian}`;
 }
+
+// تحويل الأرقام إلى الأرقام العربية (١٢٣) لتتسق مع واجهة التطبيق.
+export const arDigits = (value) => String(value ?? "").replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);

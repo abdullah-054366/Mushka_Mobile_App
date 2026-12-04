@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { apiErrorMessage } from "@/lib/apiError";
 
 // تحميل بيانات من الـ API مع حالة تحميل وخطأ وإعادة تحميل.
@@ -20,7 +21,10 @@ export function useApi(loader, deps = [], { fallbackError, enabled = true } = {}
     setError("");
     try {
       const result = await loader();
-      if (alive.current) setData(result);
+      // نفس البيانات؟ لا نستبدلها، حتى لا تُعاد تهيئة نموذج يعدّله المستخدم عند العودة للشاشة.
+      if (alive.current) {
+        setData((current) => (JSON.stringify(current) === JSON.stringify(result) ? current : result));
+      }
     } catch (err) {
       if (alive.current) setError(apiErrorMessage(err, fallbackError));
     } finally {
@@ -34,6 +38,24 @@ export function useApi(loader, deps = [], { fallbackError, enabled = true } = {}
     setLoading(enabled);
     reload();
   }, [reload, enabled]);
+
+  // التبويبات تبقى محمّلة في الذاكرة، فبلا هذا تبقى البيانات قديمة حتى إعادة فتح التطبيق
+  // (مثل معلم أُضيف من تبويب «المدرسون» ولا يظهر في نموذج الحلقة).
+  // عند العودة إلى الشاشة نحدّث بصمت؛ أول ظهور يتكفّل به التحميل الأول أعلاه.
+  const reloadRef = useRef(reload);
+  useEffect(() => {
+    reloadRef.current = reload;
+  }, [reload]);
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!focusedOnce.current) {
+        focusedOnce.current = true;
+        return;
+      }
+      reloadRef.current();
+    }, []),
+  );
 
   return { data, setData, error, loading, reload };
 }

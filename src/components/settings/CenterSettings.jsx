@@ -5,12 +5,12 @@ import { getCenters } from "@/api/centers";
 import AppText from "@/components/AppText";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
+import Chips from "@/components/Chips";
 import Icon from "@/components/Icon";
 import SelectField from "@/components/SelectField";
 import { ErrorState, LoadingView } from "@/components/StateViews";
 import SwitchRow from "@/components/SwitchRow";
 import TextField from "@/components/TextField";
-import TimeField from "@/components/TimeField";
 import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
@@ -50,10 +50,12 @@ export default function CenterSettings({ isAdmin }) {
       phone: data.phone ?? "",
       address: data.address ?? "",
       defaultDays: String(data.defaultDays ?? "").split(",").filter(Boolean).map(Number),
-      defaultStartTime: String(data.defaultStartTime ?? "16:00").slice(0, 5),
-      defaultEndTime: String(data.defaultEndTime ?? "18:00").slice(0, 5),
-      lateAfterMinutes: String(data.lateAfterMinutes ?? 10),
+      // لا أثر له في النظام فلا يظهر؛ نعيد القيمة المخزّنة كما هي لأن الخادم يطلبها.
+      lateAfterMinutes: Number(data.lateAfterMinutes ?? 10),
       excusedCountsAsAttended: Boolean(data.excusedCountsAsAttended),
+      leaderboardEnabled: data.leaderboardEnabled !== false,
+      // null من الخادم = يتبع تقويم المنصّة
+      calendar: data.calendar === "hijri" || data.calendar === "gregorian" ? data.calendar : "platform",
     });
     setCode({ centerCode: data.centerCode, codeEnabled: data.codeEnabled });
   }, [data]);
@@ -77,8 +79,6 @@ export default function CenterSettings({ isAdmin }) {
     toast.success("");
     if (!form.centerName.trim()) return toast.error("اسم المركز مطلوب.");
     if (!form.defaultDays.length) return toast.error("اختر يوماً واحداً على الأقل للحلقات.");
-    const late = Number(form.lateAfterMinutes);
-    if (!Number.isInteger(late) || late < 0 || late > 240) return toast.error("حد التأخير من 0 إلى 240 دقيقة.");
 
     setSaving(true);
     try {
@@ -88,10 +88,11 @@ export default function CenterSettings({ isAdmin }) {
           phone: form.phone.trim() || null,
           address: form.address.trim() || null,
           defaultDays: form.defaultDays.join(","),
-          defaultStartTime: form.defaultStartTime,
-          defaultEndTime: form.defaultEndTime,
-          lateAfterMinutes: late,
+          lateAfterMinutes: form.lateAfterMinutes,
           excusedCountsAsAttended: form.excusedCountsAsAttended,
+          // يجب إرساله دائماً: غيابه يجعل الخادم يعيده "مفعّلاً" فيلغي اختيار الويب.
+          leaderboardEnabled: form.leaderboardEnabled,
+          calendar: form.calendar,
         },
         target,
       );
@@ -198,7 +199,7 @@ export default function CenterSettings({ isAdmin }) {
             </View>
           </Card>
 
-          <Card title="أوقات الحلقات" hint="تُستخدم افتراضياً عند تسجيل الحضور." icon="attendance">
+          <Card title="أيام الحلقات" hint="الأيام الافتراضية لكل حلقة جديدة، ولكل حلقة بعدها أيامها الخاصة." icon="attendance">
             <View style={{ gap: spacing.md }}>
               <View>
                 <AppText variant="bodyBold" style={{ marginBottom: 6 }}>
@@ -224,24 +225,37 @@ export default function CenterSettings({ isAdmin }) {
                   })}
                 </View>
               </View>
-              <View style={styles.row}>
-                <TimeField style={{ flex: 1 }} label="من الساعة" value={form.defaultStartTime} onChange={set("defaultStartTime")} />
-                <TimeField style={{ flex: 1 }} label="إلى الساعة" value={form.defaultEndTime} onChange={set("defaultEndTime")} />
-              </View>
-              <TextField
-                label="يُعدّ الطالب متأخراً بعد (دقيقة)"
-                value={form.lateAfterMinutes}
-                onChangeText={set("lateAfterMinutes")}
-                keyboardType="number-pad"
-                maxLength={3}
-              />
               <SwitchRow
                 label="احتساب المستأذن حاضراً"
-                hint="يؤثر على نسب الحضور في التقارير."
+                hint="يُحسب المستأذن حاضراً في نقاط قائمة المتميّزين."
                 value={form.excusedCountsAsAttended}
                 onValueChange={set("excusedCountsAsAttended")}
               />
+              <SwitchRow
+                label="إظهار قائمة المتميّزين"
+                hint="أفضل خمسة طلاب في كل حلقة، تظهر في الصفحة الرئيسية للمعلمين والطلاب."
+                value={form.leaderboardEnabled}
+                onValueChange={set("leaderboardEnabled")}
+              />
             </View>
+          </Card>
+
+          <Card
+            title="التقويم"
+            hint="تقويم عرض التواريخ وحدود أشهر التقارير لحلقات هذا المركز."
+            icon="calendar"
+          >
+            <Chips
+              options={[
+                { value: "platform", label: `المنصة (${data?.platformCalendar === "hijri" ? "هجري" : "ميلادي"})` },
+                { value: "gregorian", label: "ميلادي" },
+                { value: "hijri", label: "هجري" },
+              ]}
+              value={form.calendar}
+              onChange={set("calendar")}
+              variant="segmented"
+              size="sm"
+            />
           </Card>
 
           <Button title="حفظ إعدادات المركز" icon="check" loading={saving} onPress={save} />

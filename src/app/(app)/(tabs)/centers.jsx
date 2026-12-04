@@ -22,24 +22,16 @@ import Icon from "@/components/Icon";
 import Notice from "@/components/Notice";
 import Screen from "@/components/Screen";
 import SearchBar from "@/components/SearchBar";
-import CardRow from "@/components/CardRow";
-import StatCard from "@/components/StatCard";
 import { EmptyState, ErrorState, LoadingView } from "@/components/StateViews";
 import TextField from "@/components/TextField";
 import { useApi } from "@/hooks/useApi";
 import { useExport } from "@/hooks/useExport";
 import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
-import { formatDate } from "@/lib/format";
+import { arDigits, formatDate } from "@/lib/format";
 import { generateCenterCode } from "@/lib/roles";
 import { makeStyles, useColors } from "@/lib/appearance";
 import { fonts, radius, spacing } from "@/theme";
-
-const FILTERS = [
-  { value: "all", label: "الكل" },
-  { value: "active", label: "نشطة" },
-  { value: "suspended", label: "موقوفة" },
-];
 
 function CenterCard({ center, busy, onOpen, onRename, onCode, onToggle, onCodeToggle, onDelete }) {
   const colors = useColors();
@@ -72,26 +64,33 @@ function CenterCard({ center, busy, onOpen, onRename, onCode, onToggle, onCodeTo
         </AppText>
       </View>
 
+      {/* إجراءات الكود تحت الكود مباشرة */}
       <View style={styles.actions}>
-        <Button title="إعادة تسمية" icon="edit" tone="soft" size="sm" onPress={onRename} />
-        <Button title="كود جديد" icon="refresh" tone="ghost" size="sm" disabled={busy} onPress={onCode} />
+        <Button title="كود جديد" icon="refresh" tone="ghost" size="sm" disabled={busy} style={styles.actionBtn} onPress={onCode} />
         <Button
           title={center.codeEnabled ? "إغلاق التسجيل" : "فتح التسجيل"}
           icon={center.codeEnabled ? "block" : "checkCircle"}
           tone="ghost"
           size="sm"
           disabled={busy}
+          style={styles.actionBtn}
           onPress={onCodeToggle}
         />
+      </View>
+
+      {/* إجراءات المركز */}
+      <View style={[styles.actions, styles.centerActions]}>
+        <Button title="تسمية" icon="edit" tone="soft" size="sm" style={styles.actionBtn} onPress={onRename} />
         <Button
           title={center.isActive ? "إيقاف" : "تفعيل"}
           icon={center.isActive ? "block" : "checkCircle"}
           tone="ghost"
           size="sm"
           disabled={busy}
+          style={styles.actionBtn}
           onPress={onToggle}
         />
-        <Button title="حذف" icon="trash" tone="ghost" size="sm" disabled={busy} onPress={onDelete} />
+        <Button title="حذف" icon="trash" tone="ghost" size="sm" disabled={busy} style={styles.actionBtn} onPress={onDelete} />
       </View>
     </Card>
   );
@@ -271,15 +270,32 @@ export default function CentersScreen() {
       onRefresh={reload}
       right={<Button title="مركز" icon="plus" size="sm" onPress={() => setAddOpen(true)} />}
     >
-      <CardRow itemWidth={245}>
-        <StatCard compact label="إجمالي المراكز" value={centers.length} icon="center" tone="green" />
-        <StatCard compact label="المراكز النشطة" value={activeCount} icon="checkCircle" tone="sky" />
-      </CardRow>
+      {/* الأعداد داخل أزرار التصفية نفسها بدل بطاقات إحصاء منفصلة */}
+      <Chips
+        options={[
+          { value: "all", label: `الكل ${arDigits(centers.length)}` },
+          { value: "active", label: `نشطة ${arDigits(activeCount)}` },
+          { value: "suspended", label: `موقوفة ${arDigits(centers.length - activeCount)}` },
+        ]}
+        value={filter}
+        onChange={setFilter}
+        variant="segmented"
+        size="sm"
+      />
 
-      <SearchBar value={search} onChangeText={setSearch} placeholder="ابحث باسم المركز أو كوده" />
-      <Chips options={FILTERS} value={filter} onChange={setFilter} columns={3} size="sm" />
-
-      <Button title="تصدير إلى Excel" icon="download" tone="soft" size="sm" loading={exporting} onPress={exportCenters} />
+      <View style={styles.toolbar}>
+        <SearchBar value={search} onChangeText={setSearch} placeholder="ابحث باسم المركز أو كوده" style={{ flex: 1 }} />
+        <Button
+          title="Excel"
+          icon="download"
+          tone="soft"
+          size="sm"
+          loading={exporting}
+          onPress={exportCenters}
+          accessibilityLabel="تصدير المراكز إلى Excel"
+          style={styles.exportBtn}
+        />
+      </View>
 
 
       {loading ? (
@@ -439,7 +455,11 @@ const useStyles = makeStyles((colors) => ({
   codeOff: { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
   codeText: { fontFamily: fonts.bold, fontSize: 15, letterSpacing: 2, color: colors.primaryText },
   codeTextOff: { color: colors.textFaint, textDecorationLine: "line-through" },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: spacing.md },
+  actions: { flexDirection: "row", gap: 6, marginTop: spacing.sm },
+  centerActions: { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border },
+  actionBtn: { flex: 1, paddingHorizontal: 8 },
+  toolbar: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  exportBtn: { height: 44, paddingHorizontal: 14 },
   summaryRow: {
     flexDirection: "row",
     alignItems: "center",

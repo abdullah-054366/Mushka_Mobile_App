@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRefocus } from "@/hooks/useRefocus";
 import { Pressable, TextInput, View } from "react-native";
 import {
   getMemorizationDailyUsage,
@@ -114,6 +115,9 @@ export default function MemorizationScreen() {
   useEffect(() => {
     loadStudents();
   }, []);
+
+  // طالب أُضيف إلى الحلقة في تبويب آخر يظهر عند العودة هنا.
+  useRefocus(loadStudents);
 
   // الخادم يشترط حضوراً مسجَّلاً (حاضر أو متأخر) قبل الحفظ والمراجعة، فنُظهر
   // السبب هنا بدل أن يصطدم المعلّم برسالة بعد ملء النموذج كاملاً.

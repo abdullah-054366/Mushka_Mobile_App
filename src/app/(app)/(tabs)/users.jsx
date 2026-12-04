@@ -12,8 +12,6 @@ import Dialog from "@/components/Dialog";
 import Screen from "@/components/Screen";
 import SearchBar from "@/components/SearchBar";
 import SelectField from "@/components/SelectField";
-import CardRow from "@/components/CardRow";
-import StatCard from "@/components/StatCard";
 import { EmptyState, ErrorState, LoadingView } from "@/components/StateViews";
 import SwitchRow from "@/components/SwitchRow";
 import TextField from "@/components/TextField";
@@ -21,17 +19,12 @@ import { useApi } from "@/hooks/useApi";
 import { useExport } from "@/hooks/useExport";
 import { useToast } from "@/lib/toast";
 import { apiErrorMessage } from "@/lib/apiError";
+import { arDigits } from "@/lib/format";
 import { CREATABLE_ROLES, generatePassword, ROLE_TITLES } from "@/lib/roles";
 import { useColors } from "@/lib/appearance";
 import { spacing } from "@/theme";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const FILTERS = [
-  { value: "all", label: "الكل" },
-  { value: "active", label: "النشطون" },
-  { value: "inactive", label: "الموقوفون" },
-];
 
 const ROLE_TONE = { PlatformAdmin: "gold", Admin: "gold", CenterAdmin: "sky", Teacher: "violet", Student: "slate" };
 
@@ -225,16 +218,34 @@ export default function UsersScreen() {
       onRefresh={reload}
       right={<Button title="مستخدم" icon="plus" size="sm" onPress={() => setEditing({})} />}
     >
-      <CardRow itemWidth={245}>
-        <StatCard compact label="المستخدمون" value={users.length} icon="shield" tone="gold" />
-        <StatCard compact label="النشطون" value={activeCount} icon="checkCircle" tone="green" />
-      </CardRow>
+      {/* الأعداد داخل أزرار التصفية نفسها بدل بطاقات إحصاء منفصلة */}
+      <Chips
+        options={[
+          { value: "all", label: `الكل ${arDigits(users.length)}` },
+          { value: "active", label: `النشطون ${arDigits(activeCount)}` },
+          { value: "inactive", label: `الموقوفون ${arDigits(users.length - activeCount)}` },
+        ]}
+        value={filter}
+        onChange={setFilter}
+        variant="segmented"
+        size="sm"
+      />
 
-      <SearchBar value={search} onChangeText={setSearch} placeholder="ابحث بالاسم أو البريد" />
-      <Chips options={FILTERS} value={filter} onChange={setFilter} columns={3} size="sm" />
-      <SelectField label="الدور" value={roleFilter} options={roleFilterOptions} onChange={setRoleFilter} placeholder="كل الأدوار" />
+      <View style={styles.toolbar}>
+        <SearchBar value={search} onChangeText={setSearch} placeholder="ابحث بالاسم أو البريد" style={{ flex: 1 }} />
+        <Button
+          title="Excel"
+          icon="download"
+          tone="soft"
+          size="sm"
+          loading={exporting}
+          onPress={exportUsers}
+          accessibilityLabel="تصدير المستخدمين إلى Excel"
+          style={styles.exportBtn}
+        />
+      </View>
+      <SelectField title="الدور" value={roleFilter} options={roleFilterOptions} onChange={setRoleFilter} placeholder="كل الأدوار" />
 
-      <Button title="تصدير إلى Excel" icon="download" tone="soft" size="sm" loading={exporting} onPress={exportUsers} />
 
 
       {loading ? (
@@ -265,27 +276,32 @@ export default function UsersScreen() {
                 </View>
               </View>
 
+              {/* صفّان متساويان: التعديل وكلمة المرور، ثم التعطيل والحذف */}
               <View style={styles.actions}>
-                <Button title="تعديل" icon="edit" tone="soft" size="sm" style={{ flex: 1 }} onPress={() => setEditing(user)} />
+                <Button title="تعديل" icon="edit" tone="soft" size="sm" style={styles.actionBtn} onPress={() => setEditing(user)} />
                 <Button
                   title="كلمة المرور"
                   icon="key"
                   tone="ghost"
                   size="sm"
+                  style={styles.actionBtn}
                   onPress={() => {
                     setPasswordTarget(user);
                     setNewPassword(generatePassword());
                     setDialogError("");
                   }}
                 />
+              </View>
+              <View style={[styles.actions, { marginTop: 6 }]}>
                 <Button
                   title={user.isActive ? "تعطيل" : "تفعيل"}
                   icon={user.isActive ? "block" : "checkCircle"}
                   tone="ghost"
                   size="sm"
+                  style={styles.actionBtn}
                   onPress={() => toggleActive(user)}
                 />
-                <Button title="حذف" icon="trash" tone="ghost" size="sm" onPress={() => confirmDelete(user)} />
+                <Button title="حذف" icon="trash" tone="ghost" size="sm" style={styles.actionBtn} onPress={() => confirmDelete(user)} />
               </View>
             </Card>
           );
@@ -374,6 +390,9 @@ export default function UsersScreen() {
 const styles = StyleSheet.create({
   cardTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 5, marginTop: 2 },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: spacing.lg },
+  actions: { flexDirection: "row", gap: 6, marginTop: spacing.lg },
+  actionBtn: { flex: 1, paddingHorizontal: 8 },
+  toolbar: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  exportBtn: { height: 44, paddingHorizontal: 14 },
   row: { flexDirection: "row", gap: spacing.sm },
 });

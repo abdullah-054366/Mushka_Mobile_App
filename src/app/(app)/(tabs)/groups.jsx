@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, View } from "react-native";
 import { useRouter } from "expo-router";
+import { getCenterSettings } from "@/api/account";
 import { getCenters } from "@/api/centers";
 import { addGroup, deleteGroup, getGroups, updateGroup } from "@/api/groups";
 import { getTeachers } from "@/api/teachers";
@@ -57,6 +58,10 @@ export default function GroupsScreen() {
   const [dialogBusy, setDialogBusy] = useState(false);
   const [dialogError, setDialogError] = useState("");
 
+  // أيام الحلقات الافتراضية من إعدادات المركز: بها تبدأ كل حلقة جديدة.
+  const { data: centerSettings } = useApi(() => getCenterSettings(), [], { enabled: canManageGroups, fallbackError: "" });
+  const centerDefaultDays = centerSettings?.defaultDays || null;
+
   const { data, error: loadError, loading, reload, setData } = useApi(getGroups, [], {
     fallbackError: "تعذّر تحميل الحلقات.",
   });
@@ -109,11 +114,19 @@ export default function GroupsScreen() {
       description: editing.description ?? "",
       centerId: String(editing.centerId ?? (isAdmin ? "" : user?.centerId ?? "")),
       teacherId: editing.teacherId ? String(editing.teacherId) : "",
-      days: editing.days ?? "0,1,2,3,4",
+      days: editing.days ?? centerDefaultDays ?? "0,1,2,3,4",
       isActive: editing.isActive ?? true,
     });
     setDialogError("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, isAdmin, user?.centerId]);
+
+  // إن وصلت إعدادات المركز بعد فتح نموذج حلقة جديدة: نضبط أيامها فقط.
+  useEffect(() => {
+    if (editing && !editing.halaqaId && centerDefaultDays) {
+      setForm((cur) => ({ ...cur, days: centerDefaultDays }));
+    }
+  }, [editing, centerDefaultDays]);
 
   const set = (name) => (value) =>
     setForm((cur) => ({ ...cur, [name]: value, ...(name === "centerId" ? { teacherId: "" } : {}) }));

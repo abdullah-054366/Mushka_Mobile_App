@@ -11,6 +11,7 @@ import { ErrorState, LoadingView } from "@/components/StateViews";
 import TextField from "@/components/TextField";
 import Appearance from "@/components/settings/Appearance";
 import CenterSettings from "@/components/settings/CenterSettings";
+import PlatformSettings from "@/components/settings/PlatformSettings";
 import SystemStatus from "@/components/settings/SystemStatus";
 import { useApi } from "@/hooks/useApi";
 import { useToast } from "@/lib/toast";
@@ -182,7 +183,12 @@ export default function SettingsScreen() {
       {tab === "security" ? <SecuritySection /> : null}
       {tab === "appearance" ? <Appearance /> : null}
       {tab === "center" && hasCenter ? <CenterSettings isAdmin={isAdmin} /> : null}
-      {tab === "system" && isAdmin ? <SystemStatus /> : null}
+      {tab === "system" && isAdmin ? (
+        <View style={{ gap: spacing.lg }}>
+          <PlatformSettings />
+          <SystemStatus />
+        </View>
+      ) : null}
     </Screen>
   );
 }

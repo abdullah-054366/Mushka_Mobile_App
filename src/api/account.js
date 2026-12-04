@@ -16,6 +16,9 @@ export const regenerateMyCenterCode = async (centerId) =>
   (await api.post("Settings/center/regenerate-code", null, centerParams(centerId))).data;
 
 export const getSystemStatus = async () => (await api.get("Settings/system")).data;
+// موارد الخادم (الحمل والذاكرة والقرص) — نفس ما تعرضه لوحة الويب PlatformHealth.
+export const getSystemHealth = async () => (await api.get("Settings/health")).data;
 
 // إعدادات المنصّة (التقويم). يقرؤها كل مسجَّل، ويضبطها مدير المنصّة من الويب.
 export const getPlatformSettings = async () => (await api.get("Settings/platform")).data;
+export const updatePlatformSettings = async (payload) => (await api.put("Settings/platform", payload)).data;
